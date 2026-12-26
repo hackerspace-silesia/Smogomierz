@@ -10,7 +10,7 @@
 
 #ifdef ARDUINO_ARCH_ESP8266	
 void sendDataToAqiEco(float & currentTemperature, float & currentPressure, float & currentHumidity, unsigned short & averagePM1, unsigned short & averagePM25, unsigned short & averagePM4, unsigned short & averagePM10) {
-  if (!(AQI_ECO_ON)) {
+  if (!(AQI_ECO_ON) || WiFi.status() != WL_CONNECTED) {
     return;
   }
 
@@ -120,6 +120,9 @@ void sendDataToAqiEco(float & currentTemperature, float & currentPressure, float
   delay(100);
 
   client.print(F("POST "));
+  if (AQI_ECO_PATH[0] != '/') {
+    client.print(F("/"));
+  }
   client.print(AQI_ECO_PATH);
   client.println(F(" HTTP/1.1"));
   client.print(F("Host: "));
@@ -144,7 +147,10 @@ client.println(String((uint32_t)(ESP.getEfuseMac())));
 
   if (DEBUG) {
     Serial.println();
-    Serial.print(F("POST /u/"));
+    Serial.print(F("POST "));
+    if (AQI_ECO_PATH[0] != '/') {
+      Serial.print(F("/"));
+    }
     Serial.print(AQI_ECO_PATH);
     Serial.println(F(" HTTP/1.1"));
     Serial.print(F("Host: "));
@@ -171,7 +177,7 @@ Serial.println(String((uint32_t)(ESP.getEfuseMac())));
 
 #elif defined ARDUINO_ARCH_ESP32
 void sendDataToAqiEco(float & currentTemperature, float & currentPressure, float & currentHumidity, unsigned short & averagePM1, unsigned short & averagePM25, unsigned short & averagePM4, unsigned short & averagePM10) {
-  if (!(AQI_ECO_ON)) {
+  if (!(AQI_ECO_ON) || WiFi.status() != WL_CONNECTED) {
     return;
   }
 
@@ -281,6 +287,9 @@ void sendDataToAqiEco(float & currentTemperature, float & currentPressure, float
   delay(100);
 
   client.print("POST ");
+  if (AQI_ECO_PATH[0] != '/') {
+    client.print("/");
+  }
   client.print(AQI_ECO_PATH);
   client.println(" HTTP/1.1");
   client.print("Host: ");
@@ -305,7 +314,10 @@ client.println(String((uint32_t)(ESP.getEfuseMac())));
 
   if (DEBUG) {
     Serial.println();
-    Serial.print("POST /u/");
+    Serial.print("POST ");
+    if (AQI_ECO_PATH[0] != '/') {
+      Serial.print("/");
+    }
     Serial.print(AQI_ECO_PATH);
     Serial.println(" HTTP/1.1");
     Serial.print("Host: ");

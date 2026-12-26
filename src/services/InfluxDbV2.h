@@ -8,9 +8,11 @@
     @author Tobias Schürg
 */
 #if defined(ESP8266)
+#include <ESP8266WiFi.h>
 #include <ESP8266HTTPClient.h>
 #elif defined(ESP32)
 #include <WiFi.h>
+#include <WiFiClient.h>
 #include <HTTPClient.h>
 #endif
 
@@ -37,6 +39,7 @@ class InfluxdbV2 {
   boolean write(String data);
 
  private:
+  WiFiClient _client;
   HTTPClient http;
   String _host;
   uint16_t _port;

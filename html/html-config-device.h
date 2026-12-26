@@ -20,7 +20,7 @@ static const char WEB_CONFIG_DEVICE_PAGE_ALL[] PROGMEM = R"rawliteral(<html lang
 		  	<a class='nav-link' href='/update'>%{UpdatePageTitle}%</a>
 		  </li>
 	    </ul>
-</div></nav><form method='GET' action='/config_device_save'>
+</div></nav><form method='POST' action='/config_device_save'>
 					<main role='main' class='container'><div class='jumbotron'>
 					<center><h1>Smogly - %{TEXT_CONFIG_DEVICE_PAGE}%</h1></center><br>%{TEXT_INSTRUCIONSLINK}%<br><br>
 					<b>%{TEXT_DEVICENAME}%: </b>%{device_name}% <br>
@@ -63,7 +63,7 @@ static const char WEB_CONFIG_DEVICE_PAGE_ALL[] PROGMEM = R"rawliteral(<html lang
 					<br><br></center><hr><br><center>
 					%{SubmitButton}%
 	</center>
-		<br><hr><center><a href='http://smogly.org/' target='_blank'>Smogly</a> &#9830; <a href='https://hs-silesia.pl' target='_blank'>Hackerspace Silesia</a> &#9830;
+		<br><hr><center><a href='https://smogly.org/' target='_blank' rel='noopener noreferrer'>Smogly</a> &#9830; <a href='https://hs-silesia.pl' target='_blank' rel='noopener noreferrer'>Hackerspace Silesia</a> &#9830;
 			<script type='text/javascript'>
 		  		document.write(new Date().getFullYear());
 			</script>

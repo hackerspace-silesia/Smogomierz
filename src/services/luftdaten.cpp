@@ -920,8 +920,15 @@ bool getLuftdatenJSON(float LATITUDE, float LONGITUDE) {
 }
 
 void parsingLuftdatenAPIJSON() {
-  DynamicJsonDocument doc(1536);
-  deserializeJson(doc, receivedLuftdatenAPIJSON);
+  DynamicJsonDocument doc(2048);
+  DeserializationError err = deserializeJson(doc, receivedLuftdatenAPIJSON);
+  if (err) {
+    if (DEBUG) {
+      Serial.print(F("Luftdaten JSON parse error: "));
+      Serial.println(err.c_str());
+    }
+    return;
+  }
   JsonArray json = doc.as<JsonArray>();
 
 if (DEBUG) {
@@ -938,9 +945,9 @@ String temp_DUSTMODEL_Luftdaten = "SPS30";
 String temp_DUSTMODEL_Luftdaten = "PMS7003";
 #endif
 
- for (int i = 0; i < json.size(); i++) {	
+ for (size_t i = 0; i < json.size(); i++) {	
  	if (String(json[i]["sensor"]["id"].as<String>()) != "null") {
-#ifdef DUSTSENSOR_PMS5003_7003_BME280_0x76 || DUSTSENSOR_PMS5003_7003_BME280_0x77
+#if defined(DUSTSENSOR_PMS5003_7003_BME280_0x76) || defined(DUSTSENSOR_PMS5003_7003_BME280_0x77)
 		if (String(json[i]["sensor"]["sensor_type"]["name"].as<String>()) == "PMS7003" or String(json[i]["sensor"]["sensor_type"]["name"].as<String>()) == "PMS5003") {
 #elif defined DUSTSENSOR_SDS011_21
 			if (String(json[i]["sensor"]["sensor_type"]["name"].as<String>()) == "SDS021" or String(json[i]["sensor"]["sensor_type"]["name"].as<String>()) == "SDS011") {
@@ -962,7 +969,7 @@ String temp_DUSTMODEL_Luftdaten = "PMS7003";
 }
 
 void sendDataToLuftdaten(float & currentTemperature, float & currentPressure, float & currentHumidity, unsigned short & averagePM1, unsigned short & averagePM25, unsigned short & averagePM4, unsigned short & averagePM10) {
-  if (!(LUFTDATEN_ON)) {
+  if (!(LUFTDATEN_ON) || WiFi.status() != WL_CONNECTED) {
     return;
   }
   sendDUSTDatatoLuftdaten(averagePM1, averagePM25, averagePM10);

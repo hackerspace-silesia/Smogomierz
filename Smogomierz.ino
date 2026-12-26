@@ -150,7 +150,7 @@
 #include "src/libs/SHT1x.h" // https://github.com/practicalarduino/SHT1x // 5.11.2021
 #include "src/libs/DHT.h" // https://github.com/adafruit/DHT-sensor-library // 5.11.2021
 
-#ifdef DUSTSENSOR_PMS5003_7003_BME280_0x76 or DUSTSENSOR_PMS5003_7003_BME280_0x77
+#if defined(DUSTSENSOR_PMS5003_7003_BME280_0x76) || defined(DUSTSENSOR_PMS5003_7003_BME280_0x77)
 #include "src/libs/pms.h" // https://github.com/fu-hsi/PMS // 5.11.2021
 #elif defined DUSTSENSOR_SDS011_21
 #ifdef ARDUINO_ARCH_ESP8266
@@ -260,7 +260,7 @@ DallasTemperature DS18B20(&oneWire);
 
 // DUST Sensor config - START
 
-#ifdef DUSTSENSOR_PMS5003_7003_BME280_0x76 or DUSTSENSOR_PMS5003_7003_BME280_0x77
+#if defined(DUSTSENSOR_PMS5003_7003_BME280_0x76) || defined(DUSTSENSOR_PMS5003_7003_BME280_0x77)
 //***PMSx003 - START***
 #ifdef ARDUINO_ARCH_ESP8266
 #ifdef ARDUINO_ESP8266_RELEASE_2_6_0
@@ -339,32 +339,44 @@ PMS::DATA data;
 
 // DUST Sensor config - END
 
-static char device_name[20];
+static char device_name[32];
 
-static unsigned int DUST_interval = 60 * 1000; // 1 minute
-unsigned int previous_DUST_Millis = 0;
+static bool shouldReboot = false;
+static unsigned long rebootTimestamp = 0;
+static inline void scheduleReboot() {
+  shouldReboot = true;
+  rebootTimestamp = millis();
+}
 
-static unsigned int SENDING_FREQUENCY_interval = 60 * 1000; // 1 minute
-unsigned int previous_SENDING_FREQUENCY_Millis = 0;
+static unsigned long DUST_interval = 60UL * 1000UL; // 1 minute
+unsigned long previous_DUST_Millis = 0;
 
-static unsigned int SENDING_FREQUENCY_AIRMONITOR_interval = 60 * 1000; // 1 minute
-unsigned int previous_SENDING_FREQUENCY_AIRMONITOR_Millis = 0;
+static unsigned long SENDING_FREQUENCY_interval = 60UL * 1000UL; // 1 minute
+unsigned long previous_SENDING_FREQUENCY_Millis = 0;
 
-static unsigned int SENDING_DB_FREQUENCY_interval = 60 * 1000; // 1 minute
-unsigned int previous_SENDING_DB_FREQUENCY_Millis = 0;
+static unsigned long SENDING_FREQUENCY_AIRMONITOR_interval = 60UL * 1000UL; // 1 minute
+unsigned long previous_SENDING_FREQUENCY_AIRMONITOR_Millis = 0;
 
-static unsigned short TwoSec_interval = 2 * 1000; // 2 second
-unsigned int previous_2sec_Millis = 0;
+static unsigned long SENDING_DB_FREQUENCY_interval = 60UL * 1000UL; // 1 minute
+unsigned long previous_SENDING_DB_FREQUENCY_Millis = 0;
 
-static unsigned int REBOOT_interval = 24 * 60 * 60 * 1000; // 24 hours
-unsigned int previous_REBOOT_Millis = 0;
+static unsigned long TwoSec_interval = 2UL * 1000UL; // 2 second
+unsigned long previous_2sec_Millis = 0;
+
+static unsigned long WIFI_RECONNECT_interval = 60UL * 1000UL; // 1 minute
+unsigned long previous_WIFI_RECONNECT_Millis = 0;
+
+static unsigned long REBOOT_interval = 24UL * 60UL * 60UL * 1000UL; // 24 hours
+unsigned long previous_REBOOT_Millis = 0;
 
 // unsigned long time_now_temp = 0;
 
+#define MAX_PM_MEASUREMENTS 60
+void averagePMCount(unsigned char count);
 #ifdef DUSTSENSOR_SPS30
-static unsigned short pmMeasurements[10][4];
+static unsigned short pmMeasurements[MAX_PM_MEASUREMENTS][4];
 #else
-static unsigned short pmMeasurements[10][3];
+static unsigned short pmMeasurements[MAX_PM_MEASUREMENTS][3];
 #endif
 
 static unsigned char iPM = 0;
@@ -463,15 +475,16 @@ bool checkHTU21DStatus() {
 
 bool checkBmeStatus() {
 #ifdef ARDUINO_ARCH_ESP8266
-  int temperature_BME280_Int = BMESensor.temperature;
-  int pressure_BME280_Int = (BMESensor.seaLevelForAltitude(MYALTITUDE));
-  int humidity_BME280_Int = BMESensor.humidity;
+  float temperature_BME280 = BMESensor.temperature;
+  float pressure_BME280 = BMESensor.seaLevelForAltitude(MYALTITUDE);
+  float humidity_BME280 = BMESensor.humidity;
 #elif defined ARDUINO_ARCH_ESP32
-  int temperature_BME280_Int = bme.readTemperature();
-  int pressure_BME280_Int = (bme.seaLevelForAltitude(MYALTITUDE, (bme.readPressure() / 100.0F)));
-  int humidity_BME280_Int = bme.readHumidity();
+  float temperature_BME280 = bme.readTemperature();
+  float pressure_BME280 = bme.seaLevelForAltitude(MYALTITUDE, (bme.readPressure() / 100.0F));
+  float humidity_BME280 = bme.readHumidity();
 #endif
-  if (temperature_BME280_Int == 0 && pressure_BME280_Int == 0 && humidity_BME280_Int == 0) {
+  if (isnan(temperature_BME280) || isnan(pressure_BME280) || isnan(humidity_BME280) ||
+      (int(temperature_BME280) == 0 && int(pressure_BME280) == 0 && int(humidity_BME280) == 0)) {
     if (DEBUG) {
 #ifdef ARDUINO_ARCH_ESP8266
       Serial.println(F("No data from BME280 sensor!\n"));
@@ -976,11 +989,13 @@ void setup() {
   set_SERIAL_PINS(CONFIG_DUST_RX, 2);
 
   // DUST SENSOR setup - START
-#ifdef DUSTSENSOR_PMS5003_7003_BME280_0x76 or DUSTSENSOR_PMS5003_7003_BME280_0x77
+#if defined(DUSTSENSOR_PMS5003_7003_BME280_0x76) || defined(DUSTSENSOR_PMS5003_7003_BME280_0x77)
   if (!strcmp(DUST_MODEL, "PMS7003")) {
 #ifdef ARDUINO_ARCH_ESP8266
 #ifdef ARDUINO_ESP8266_RELEASE_2_6_0
     PMS_Serial.begin(9600, DUST_TX, DUST_RX); // Change TX - D1 and RX - D2 pins -- only for esp8266 core 2.6.0
+#elif defined(SWSERIAL_8N1)
+    PMS_Serial.begin(9600, SWSERIAL_8N1, DUST_TX, DUST_RX); // Apply pins loaded from SPIFFS config
 #else
     PMS_Serial.begin(9600); //PMSx003 serial -- esp8266 core 2.6.1 or later
 #endif
@@ -1170,6 +1185,8 @@ void setup() {
 #ifdef ARDUINO_ARCH_ESP8266
 #ifdef ARDUINO_ESP8266_RELEASE_2_6_0
     PMS_Serial.begin(9600, DUST_TX, DUST_RX); // Change TX - D1 and RX - D2 pins -- only for esp8266 core 2.6.0
+#elif defined(SWSERIAL_8N1)
+    PMS_Serial.begin(9600, SWSERIAL_8N1, DUST_TX, DUST_RX); // Apply pins loaded from SPIFFS config
 #else
     PMS_Serial.begin(9600); //PMSx003 serial -- esp8266 core 2.6.1 or later
 #endif
@@ -1189,6 +1206,7 @@ void setup() {
       pms.passiveMode();
 #ifdef ASYNC_WEBSERVER_ON
       yield();
+      delay(500);
 #else
       delay(500);
 #endif
@@ -1200,6 +1218,14 @@ void setup() {
   yield();
   // DUST SENSOR setup - END
 
+  if (DUST_TIME < 1) {
+    DUST_TIME = 1;
+  }
+  if (NUMBEROFMEASUREMENTS < 1) {
+    NUMBEROFMEASUREMENTS = 1;
+  } else if (NUMBEROFMEASUREMENTS > MAX_PM_MEASUREMENTS) {
+    NUMBEROFMEASUREMENTS = MAX_PM_MEASUREMENTS;
+  }
   if (SENDING_FREQUENCY < DUST_TIME) {
     SENDING_FREQUENCY = DUST_TIME;
   }
@@ -1287,16 +1313,14 @@ void setup() {
 
   // get ESP id
   if (DEVICENAME_AUTO) {
-    String ESPmacAddress = WiFi.macAddress();
-    ESPmacAddress.replace(":", "");
-    ESPmacAddress.toLowerCase();
 #ifdef ARDUINO_ARCH_ESP8266
-    sprintf(device_name, "Smogly-%06X", ESPmacAddress.c_str());
+    snprintf(device_name, sizeof(device_name), "Smogly-%06X", ESP.getChipId());
 #elif defined ARDUINO_ARCH_ESP32
-    sprintf(device_name, "Smogly-%06X", ESPmacAddress.c_str());
+    snprintf(device_name, sizeof(device_name), "Smogly-%06X", (uint32_t)(ESP.getEfuseMac() & 0xFFFFFF));
 #endif
   } else {
-    strncpy(device_name, DEVICENAME, 20);
+    strncpy(device_name, DEVICENAME, sizeof(device_name) - 1);
+    device_name[sizeof(device_name) - 1] = '\0';
   }
 
 #ifdef ARDUINO_ARCH_ESP8266
@@ -1309,38 +1333,54 @@ void setup() {
 #ifdef ASYNC_WEBSERVER_ON
   DNSServer dns;
   AsyncWiFiManager wifiManager(&server, &dns);
-#endif
-
-#ifndef ASYNC_WEBSERVER_ON
+  wifiManager.setConnectTimeout(15);
+  wifiManager.setConfigPortalTimeout(180);
+#else
   wifiManager.setCountry("US");
+  wifiManager.setConnectTimeout(15);
+  wifiManager.setConfigPortalTimeout(180);
 #endif
 
+  WiFi.persistent(true);
+  WiFi.mode(WIFI_STA);
 #ifdef ARDUINO_ARCH_ESP8266
+  WiFi.setAutoConnect(true);
   WiFi.hostname(device_name);
 #elif defined ARDUINO_ARCH_ESP32
   WiFi.setHostname(device_name);
 #endif
+  WiFi.setAutoReconnect(true);
 
-  if (wifiManager.autoConnect(device_name)) {
+#ifdef ASYNC_WEBSERVER_ON
+  bool wifiConnected = wifiManager.autoConnect(device_name, NULL, 3, 2000);
+#else
+  bool wifiConnected = wifiManager.autoConnect(device_name);
+#endif
+
+  if (wifiConnected) {
 #ifdef ARDUINO_ARCH_ESP8266
     Serial.println(F("connected...yeey :)"));
 #elif defined ARDUINO_ARCH_ESP32
     Serial.println(("connected...yeey :)"));
 #endif
-    //wifiManager.setConfigPortalBlocking(false);
     WiFi.mode(WIFI_STA); // https://github.com/hackerspace-silesia/Smogomierz/issues/47#issue-496810438
+    WiFi.setAutoReconnect(true);
 #ifdef ARDUINO_ARCH_ESP32
     WiFi.setSleep(false); // https://github.com/espressif/arduino-esp32/issues/962#issuecomment-522899519
 #endif
   } else {
 #ifdef ARDUINO_ARCH_ESP8266
-    Serial.println(F("Configportal running"));
+    Serial.println(F("WiFi connection/portal timed out"));
 #elif defined ARDUINO_ARCH_ESP32
-    Serial.println(("Configportal running"));
+    Serial.println(("WiFi connection/portal timed out"));
 #endif
-#ifdef ASYNC_WEBSERVER_ON
-    wifiManager.startConfigPortal(device_name);
-#else
+    // If saved WiFi credentials exist (e.g. router was temporarily offline after power loss),
+    // reboot and retry connecting automatically instead of staying stuck in AP mode.
+    if (WiFi.SSID().length() > 0) {
+      delay(1000);
+      ESP.restart();
+    }
+#ifndef ASYNC_WEBSERVER_ON
     wifiManager.setConfigPortalBlocking(false);
 #endif
   }
@@ -1360,10 +1400,25 @@ void setup() {
 #endif
 #endif
 
-  // check update
-  unsigned char checkUpdate_x = 0;
-  if (checkUpdate(checkUpdate_x) == true) {
-    need_update = true;
+  // initialize CURRENTSOFTWAREVERSION for UI display
+  {
+    String swStr = String(SOFTWAREVERSION);
+    int buildIdx = swStr.indexOf("build");
+    if (buildIdx > 0) {
+      swStr = swStr.substring(0, buildIdx - 1);
+    }
+    strncpy(CURRENTSOFTWAREVERSION, swStr.c_str(), sizeof(CURRENTSOFTWAREVERSION) - 1);
+    CURRENTSOFTWAREVERSION[sizeof(CURRENTSOFTWAREVERSION) - 1] = '\0';
+  }
+
+  // check update (only when AUTOUPDATE_ON is enabled)
+  if (AUTOUPDATE_ON) {
+    unsigned char checkUpdate_x = 0;
+    if (checkUpdate(checkUpdate_x) == true) {
+      need_update = true;
+    } else {
+      need_update = false;
+    }
   } else {
     need_update = false;
   }
@@ -1380,11 +1435,11 @@ void setup() {
 #ifdef ASYNC_WEBSERVER_ON
   server.on("/", HTTP_GET, handle_root);
   server.on("/config", HTTP_GET, handle_config);
-  server.on("/config_device_save", HTTP_GET, handle_config_device_save);
+  server.on("/config_device_save", HTTP_POST, handle_config_device_save);
   server.on("/config_device", HTTP_GET, handle_config_device);
-  server.on("/config_services_save", HTTP_GET, handle_config_services_save);
+  server.on("/config_services_save", HTTP_POST, handle_config_services_save);
   server.on("/config_services", HTTP_GET, handle_config_services);
-  server.on("/config_adv_mqtt_save", HTTP_GET, handle_adv_mqtt_config_save);
+  server.on("/config_adv_mqtt_save", HTTP_POST, handle_adv_mqtt_config_save);
   server.on("/config_adv_mqtt", HTTP_GET, handle_adv_mqtt_config);
   server.on("/update", HTTP_GET, handle_update);
   server.on("/update_done", HTTP_POST, handle_update_done, handle_update_progress_cb);
@@ -1422,14 +1477,24 @@ void setup() {
   WebServer.onNotFound(handle_root);
 
 #ifdef ARDUINO_ARCH_ESP8266
-  httpUpdater.setup(&WebServer, "/update");
+  if (CONFIG_AUTH) {
+    httpUpdater.setup(&WebServer, "/update", CONFIG_USERNAME, CONFIG_PASSWORD);
+  } else {
+    httpUpdater.setup(&WebServer, "/update");
+  }
 #elif defined ARDUINO_ARCH_ESP32
   /*handling uploading firmware file */
   WebServer.on("/update", HTTP_POST, []() {
+    if (CONFIG_AUTH && !WebServer.authenticate(CONFIG_USERNAME, CONFIG_PASSWORD)) {
+      return WebServer.requestAuthentication();
+    }
     WebServer.sendHeader("Connection", "close");
     WebServer.send(200, "text/plain", (Update.hasError()) ? "FAIL" : "OK");
     ESP.restart();
   }, []() {
+    if (CONFIG_AUTH && !WebServer.authenticate(CONFIG_USERNAME, CONFIG_PASSWORD)) {
+      return;
+    }
     HTTPUpload& upload = WebServer.upload();
     if (upload.status == UPLOAD_FILE_START) {
       //Serial.printf("Update: %s\n", upload.filename.c_str());
@@ -1457,11 +1522,9 @@ void setup() {
 
   // Check if config.h exist in ESP data folder
 #ifdef ASYNC_WEBSERVER_ON
-
-  // https://github.com/me-no-dev/ESPAsyncWebServer/issues/1080#issuecomment-954891157
-  DefaultHeaders::Instance().addHeader("Access-Control-Allow-Headers", "Accept, Content-Type, Authorization");
-  DefaultHeaders::Instance().addHeader("Access-Control-Allow-Credentials", "true");
-  DefaultHeaders::Instance().addHeader("Access-Control-Allow-Origin", "*");
+  DefaultHeaders::Instance().addHeader("X-Content-Type-Options", "nosniff");
+  DefaultHeaders::Instance().addHeader("X-Frame-Options", "SAMEORIGIN");
+  DefaultHeaders::Instance().addHeader("Referrer-Policy", "no-referrer");
 
   server.begin();
 #else
@@ -1510,8 +1573,13 @@ void setup() {
     /// init base properties
     char homekit_id[12];
     char homekit_software_version[8];
-    String(device_name).toCharArray(homekit_id, String(device_name).length());
-    String(String(SOFTWAREVERSION).substring(0, 5)).toCharArray(homekit_software_version, 8);
+    String(device_name).toCharArray(homekit_id, sizeof(homekit_id));
+    String swVer = String(SOFTWAREVERSION);
+    int buildIdx = swVer.indexOf("build");
+    if (buildIdx > 0) {
+      swVer = swVer.substring(0, buildIdx - 1);
+    }
+    swVer.toCharArray(homekit_software_version, sizeof(homekit_software_version));
 
 #ifdef ARDUINO_ARCH_ESP8266
     hap_initbase_accessory_service("Smogly", "Smogly", homekit_id, "Smogly-ESP8266", homekit_software_version);
@@ -1543,6 +1611,18 @@ void loop() {
     Serial.print(F("========================================\n"));
   */
 
+  if (shouldReboot && (millis() - rebootTimestamp >= 500)) {
+    ESP.restart();
+  }
+
+  if (WiFi.status() != WL_CONNECTED && WiFi.SSID().length() > 0) {
+    unsigned long nowWifi = millis();
+    if (nowWifi - previous_WIFI_RECONNECT_Millis >= WIFI_RECONNECT_interval) {
+      previous_WIFI_RECONNECT_Millis = nowWifi;
+      WiFi.reconnect();
+    }
+  }
+
   if (need_update == true && AUTOUPDATE_ON) {
     for (int i = 0; i < 5 ; i++) {
       unsigned char x = 0;
@@ -1561,22 +1641,22 @@ void loop() {
 
   yield();
 
-  pm_calibration();
-
   // DUST SENSOR refresh data - START
-#ifdef DUSTSENSOR_PMS5003_7003_BME280_0x76 or DUSTSENSOR_PMS5003_7003_BME280_0x77
-  if (!strcmp(DUST_MODEL, "PMS7003")) {
+#if defined(DUSTSENSOR_PMS5003_7003_BME280_0x76) || defined(DUSTSENSOR_PMS5003_7003_BME280_0x77)
+  if (FREQUENTMEASUREMENT == true && !strcmp(DUST_MODEL, "PMS7003")) {
     pms.read(data);
   }
 #elif defined DUSTSENSOR_SDS011_21
 #ifdef ARDUINO_ARCH_ESP8266
-  PmResult SDSdata = sds.queryPm();
+  if (FREQUENTMEASUREMENT == true) {
+    PmResult SDSdata = sds.queryPm();
+  }
 #endif
 #elif defined DUSTSENSOR_HPMA115S0
 #elif defined DUSTSENSOR_SPS30
   //read_sps30_data();
 #else // If no dust sensor has been defined - use DUSTSENSOR_PMS5003_7003_BME280_0x76
-  if (!strcmp(DUST_MODEL, "PMS7003")) {
+  if (FREQUENTMEASUREMENT == true && !strcmp(DUST_MODEL, "PMS7003")) {
     pms.read(data);
   }
 #endif
@@ -1591,8 +1671,8 @@ void loop() {
 #endif
 
   if (strcmp(DUST_MODEL, "Non")) {
-    unsigned int current_DUST_Millis = millis();
-    if (FREQUENTMEASUREMENT == true ) {
+    unsigned long current_DUST_Millis = millis();
+    if (FREQUENTMEASUREMENT == true) {
       if (current_DUST_Millis - previous_DUST_Millis >= DUST_interval) {
         if (DEBUG) {
 #ifdef ARDUINO_ARCH_ESP8266
@@ -1601,11 +1681,11 @@ void loop() {
           Serial.println(("\nFREQUENT MEASUREMENT Mode!"));
 #endif
         }
+        pm_calibration();
         takeNormalnPMMeasurements();
         previous_DUST_Millis = millis();
       }
-    }
-    if (DEEPSLEEP_ON == true) {
+    } else if (DEEPSLEEP_ON == true) {
       if (DEBUG) {
 #ifdef ARDUINO_ARCH_ESP8266
         Serial.println(F("\nDeepSleep Mode!"));
@@ -1619,6 +1699,11 @@ void loop() {
       if (LUFTDATEN_ON or AQI_ECO_ON or AIRMONITOR_ON or SMOGLIST_ON) {
         takeTHPMeasurements();
         sendDataToExternalServices();
+#ifdef ARDUINO_ARCH_ESP32
+        if (AIRMONITOR_ON) {
+          sendDataToAirMonitor(currentTemperature, currentPressure, currentHumidity, averagePM1, averagePM25, averagePM4, averagePM10);
+        }
+#endif
       }
       if (THINGSPEAK_ON or INFLUXDB_ON or MQTT_ON) {
         takeTHPMeasurements();
@@ -1628,7 +1713,7 @@ void loop() {
 #ifdef ARDUINO_ARCH_ESP8266
       Serial.println(F("Going into deep sleep for ") + String(SENDING_FREQUENCY) + F(" minutes!"));
       Serial.flush();
-      ESP.deepSleep(SENDING_FREQUENCY * 60 * 1000000); // *1000000 - secunds
+      ESP.deepSleep((uint64_t)SENDING_FREQUENCY * 60ULL * 1000000ULL); // *1000000 - seconds
 
       yield();
 
@@ -1658,17 +1743,23 @@ void loop() {
 #elif defined ARDUINO_ARCH_ESP32
       Serial.println(("\nDeepSleep Mode!\n"));
 #endif
-      unsigned int current_2sec_Millis = millis();
+      unsigned long current_2sec_Millis = millis();
       previous_2sec_Millis = millis();
       while (previous_2sec_Millis - current_2sec_Millis <= TwoSec_interval * 10) {
 #ifndef ASYNC_WEBSERVER_ON
         WebServer.handleClient();
 #endif
+        yield();
         previous_2sec_Millis = millis();
       }
       if (LUFTDATEN_ON or AQI_ECO_ON or AIRMONITOR_ON or SMOGLIST_ON) {
         takeTHPMeasurements();
         sendDataToExternalServices();
+#ifdef ARDUINO_ARCH_ESP32
+        if (AIRMONITOR_ON) {
+          sendDataToAirMonitor(currentTemperature, currentPressure, currentHumidity, averagePM1, averagePM25, averagePM4, averagePM10);
+        }
+#endif
       }
       if (THINGSPEAK_ON or INFLUXDB_ON or MQTT_ON) {
         takeTHPMeasurements();
@@ -1680,7 +1771,7 @@ void loop() {
 #ifdef ARDUINO_ARCH_ESP8266
       Serial.println(F("Going into deep sleep for ") + String(SENDING_FREQUENCY) + F(" minutes!"));
       Serial.flush();
-      ESP.deepSleep(SENDING_FREQUENCY * 60 * 1000000); // *1000000 - secunds
+      ESP.deepSleep((uint64_t)SENDING_FREQUENCY * 60ULL * 1000000ULL); // *1000000 - seconds
       yield();
 #elif defined ARDUINO_ARCH_ESP32
       Serial.println(("Going to sleep now"));
@@ -1691,23 +1782,23 @@ void loop() {
     }
   }
 
+#ifdef ARDUINO_ARCH_ESP32
   if (AIRMONITOR_ON) {
-    // Serial.println("SENDING_FREQUENCY_AIRMONITOR_interval: " + String(SENDING_FREQUENCY_AIRMONITOR_interval));
-    // Serial.println("previous_SENDING_FREQUENCY_AIRMONITOR_Millis: " + String(previous_SENDING_FREQUENCY_AIRMONITOR_Millis));
-
-    unsigned int current_SENDING_FREQUENCY_AIRMONITOR_Millis = millis();
-    // Serial.println("current_SENDING_FREQUENCY_AIRMONITOR_Millis: " + String(current_SENDING_FREQUENCY_AIRMONITOR_Millis));
+    unsigned long current_SENDING_FREQUENCY_AIRMONITOR_Millis = millis();
 
     if (current_SENDING_FREQUENCY_AIRMONITOR_Millis - previous_SENDING_FREQUENCY_AIRMONITOR_Millis >= SENDING_FREQUENCY_AIRMONITOR_interval) {
       takeTHPMeasurements();
-      // Serial.println("SEND DATA TO AIRMONITOR");
-      sendDataToExternalServices();
+      sendDataToAirMonitor(currentTemperature, currentPressure, currentHumidity, averagePM1, averagePM25, averagePM4, averagePM10);
+      if (DEBUG) {
+        Serial.println(("Sending measurement data to the AirMonitor service!\n"));
+      }
       previous_SENDING_FREQUENCY_AIRMONITOR_Millis = millis();
     }
   }
+#endif
 
   if (LUFTDATEN_ON or AQI_ECO_ON or SMOGLIST_ON) {
-    unsigned int current_SENDING_FREQUENCY_Millis = millis();
+    unsigned long current_SENDING_FREQUENCY_Millis = millis();
     if (current_SENDING_FREQUENCY_Millis - previous_SENDING_FREQUENCY_Millis >= SENDING_FREQUENCY_interval) {
       takeTHPMeasurements();
       sendDataToExternalServices();
@@ -1716,7 +1807,7 @@ void loop() {
   }
 
   if (THINGSPEAK_ON or INFLUXDB_ON or MQTT_ON) {
-    unsigned int current_SENDING_DB_FREQUENCY_Millis = millis();
+    unsigned long current_SENDING_DB_FREQUENCY_Millis = millis();
     if (current_SENDING_DB_FREQUENCY_Millis - previous_SENDING_DB_FREQUENCY_Millis >= SENDING_DB_FREQUENCY_interval) {
       takeTHPMeasurements();
       sendDataToExternalDBs();
@@ -1724,7 +1815,7 @@ void loop() {
     }
   }
 
-  unsigned int current_REBOOT_Millis = millis();
+  unsigned long current_REBOOT_Millis = millis();
   if (current_REBOOT_Millis - previous_REBOOT_Millis >= REBOOT_interval) {
 #ifdef ARDUINO_ARCH_ESP8266
     Serial.println(F("autoreboot..."));
@@ -1773,19 +1864,6 @@ void sendDataToExternalServices() {
 #endif
     }
   }
-
-#ifdef ARDUINO_ARCH_ESP32
-  if (AIRMONITOR_ON) {
-    sendDataToAirMonitor(currentTemperature, currentPressure, currentHumidity, averagePM1, averagePM25, averagePM4, averagePM10);
-    if (DEBUG) {
-#ifdef ARDUINO_ARCH_ESP8266
-      Serial.println(F("Sending measurement data to the AirMonitor service!\n"));
-#elif defined ARDUINO_ARCH_ESP32
-      Serial.println(("Sending measurement data to the AirMonitor service!\n"));
-#endif
-    }
-  }
-#endif
 
 #ifndef DISABLE_SMOGLIST
   if (SMOGLIST_ON) {
@@ -1840,7 +1918,7 @@ void sendDataToExternalDBs() {
       influx.setBucket(INFLUXDB_BUCKET);
       influx.setToken(INFLUXDB_TOKEN);
     }
-    if ( (strcmp( INFLUXDB_USER, "username") != 0 || INFLUXDB_USER != NULL) && (strcmp(INFLUXDB_PASSWORD, "password") != 0 || INFLUXDB_PASSWORD != NULL) ) {
+    if (strlen(INFLUXDB_USER) > 0 && strcmp(INFLUXDB_USER, "username") != 0 && strlen(INFLUXDB_PASSWORD) > 0 && strcmp(INFLUXDB_PASSWORD, "password") != 0) {
       influx.setDbAuth(INFLUXDB_DATABASE, INFLUXDB_USER, INFLUXDB_PASSWORD);
     } else {
       influx.setDb(INFLUXDB_DATABASE);
@@ -1872,9 +1950,9 @@ void sendDataToExternalDBs() {
     } else if (!strcmp(DUST_MODEL, "HPMA115S0")) {
       if (DEBUG) {
 #ifdef ARDUINO_ARCH_ESP8266
-        Serial.println(F("\nMeasurements from SDS!\n"));
+        Serial.println(F("\nMeasurements from HPMA115S0!\n"));
 #elif defined ARDUINO_ARCH_ESP32
-        Serial.println(("\nMeasurements from SDS!\n"));
+        Serial.println(("\nMeasurements from HPMA115S0!\n"));
 #endif
       }
       row.addValue("pm1", averagePM1);
@@ -2000,8 +2078,16 @@ void sendDataToExternalDBs() {
   }
 
   if (MQTT_ON) {
-    char MQTT_DEVICE_NAME[20];
-    strcpy(MQTT_DEVICE_NAME, device_name);
+    if (!mqttclient.connected()) {
+      MQTTreconnect();
+    }
+    if (!mqttclient.connected()) {
+      return;
+    }
+    mqttclient.loop();
+    char MQTT_DEVICE_NAME[32];
+    strncpy(MQTT_DEVICE_NAME, device_name, sizeof(MQTT_DEVICE_NAME) - 1);
+    MQTT_DEVICE_NAME[sizeof(MQTT_DEVICE_NAME) - 1] = '\0';
     char MQTT_DEVICE_IPADRESS[32];
     (WiFi.localIP().toString()).toCharArray(MQTT_DEVICE_IPADRESS, 32);
     String MQTT_FINAL_TEMP, MQTT_FINAL_HUMI, MQTT_FINAL_PRESS, MQTT_FINAL_PM1, MQTT_FINAL_PM25, MQTT_FINAL_PM10, MQTT_FINAL_AIRQUALITY;
@@ -2142,7 +2228,7 @@ void sendDataToExternalDBs() {
     }
 
     if (!strcmp(THP_MODEL, "SHT1x")) {
-      if (checkDHT22Status() == true) {
+      if (checkSHT1xStatus() == true) {
         mqttclient.publish((MQTT_FINAL_TEMP).c_str(), String(currentTemperature).c_str(), true);
         mqttclient.publish((MQTT_FINAL_HUMI).c_str(), String(currentHumidity).c_str(), true);
       } else {
@@ -2192,8 +2278,8 @@ String addSlash(String receivedString, bool frontSlash, bool backSlash) {
 }
 
 void takeTHPMeasurements() {
-  float currentTemperature_THP1, currentHumidity_THP1, currentPressure_THP1 = 0;
-  float currentTemperature_THP2, currentHumidity_THP2, currentPressure_THP2 = 0;
+  float currentTemperature_THP1 = 0, currentHumidity_THP1 = 0, currentPressure_THP1 = 0;
+  float currentTemperature_THP2 = 0, currentHumidity_THP2 = 0, currentPressure_THP2 = 0;
 
   if (!strcmp(THP_MODEL, "BME280")) {
 
@@ -2478,16 +2564,11 @@ void takeTHPMeasurements() {
 }
 
 void takeNormalnPMMeasurements() {
-  /*
-    #ifdef DUSTSENSOR_SPS30
-    unsigned short pmMeasurements[9][3];
-    #else
-    unsigned short pmMeasurements[9][2];
-    #endif
-  */
-  // unsigned char iPM = 0;
+  if (iPM >= MAX_PM_MEASUREMENTS) {
+    iPM = 0;
+  }
 
-#ifdef DUSTSENSOR_PMS5003_7003_BME280_0x76 or DUSTSENSOR_PMS5003_7003_BME280_0x77
+#if defined(DUSTSENSOR_PMS5003_7003_BME280_0x76) || defined(DUSTSENSOR_PMS5003_7003_BME280_0x77)
   pmMeasurements[iPM][0] = (calib * data.PM_AE_UG_1_0);
   pmMeasurements[iPM][1] = (calib * data.PM_AE_UG_2_5);
   pmMeasurements[iPM][2] = (calib * data.PM_AE_UG_10_0);
@@ -2582,7 +2663,7 @@ void takeNormalnPMMeasurements() {
 #endif
 
   }
-  if (++iPM == NUMBEROFMEASUREMENTS) {
+  if (++iPM >= NUMBEROFMEASUREMENTS) {
     averagePM();
     iPM = 0;
   }
@@ -2598,41 +2679,55 @@ void takeSleepPMMeasurements() {
 #endif
   }
 
-#ifdef DUSTSENSOR_PMS5003_7003_BME280_0x76 or DUSTSENSOR_PMS5003_7003_BME280_0x77 // PMSx003
+  iPM = 0;
+  pm_calibration();
+
+#if defined(DUSTSENSOR_PMS5003_7003_BME280_0x76) || defined(DUSTSENSOR_PMS5003_7003_BME280_0x77) // PMSx003
   if (!strcmp(DUST_MODEL, "PMS7003")) {
     pms.wakeUp();
+    unsigned long wakeupStart = millis();
+    while (millis() - wakeupStart < TwoSec_interval * 5) {
 #ifndef ASYNC_WEBSERVER_ON
-    unsigned int current_2sec_Millis = millis();
-    previous_2sec_Millis = millis();
-    while (previous_2sec_Millis - current_2sec_Millis <= TwoSec_interval * 5) {
       WebServer.handleClient();
-      previous_2sec_Millis = millis();
-    }
-    previous_2sec_Millis = 0;
 #endif
-    pms.requestRead();
+      yield();
+      delay(10);
+    }
+    pms.passiveMode();
+    delay(100);
+    while (PMS_Serial.available()) {
+      PMS_Serial.read();
+    }
   }
 
   int counterNM1 = 0;
-  while (counterNM1 < NUMBEROFMEASUREMENTS) {
-#ifdef ASYNC_WEBSERVER_ON
+  int attempts = 0;
+  int maxAttempts = NUMBEROFMEASUREMENTS * 3;
+  while (counterNM1 < NUMBEROFMEASUREMENTS && attempts < maxAttempts) {
+    attempts++;
+    pms.requestRead();
     if (pms.readUntil(data)) {
       takeNormalnPMMeasurements();
       counterNM1++;
     }
-#else
-    unsigned int current_2sec_Millis = millis();
-    if (current_2sec_Millis - previous_2sec_Millis >= TwoSec_interval) {
-
-      if (pms.readUntil(data)) {
-        takeNormalnPMMeasurements();
-        counterNM1++;
-      }
-
-      previous_2sec_Millis = millis();
-    }
+#ifndef ASYNC_WEBSERVER_ON
     WebServer.handleClient();
 #endif
+    yield();
+    if (counterNM1 < NUMBEROFMEASUREMENTS && attempts < maxAttempts) {
+      unsigned long sampleWaitStart = millis();
+      while (millis() - sampleWaitStart < 1000) {
+#ifndef ASYNC_WEBSERVER_ON
+        WebServer.handleClient();
+#endif
+        yield();
+        delay(10);
+      }
+    }
+  }
+  if (counterNM1 > 0 && iPM > 0) {
+    averagePMCount(iPM);
+    iPM = 0;
   }
   if (DEBUG) {
 #ifdef ARDUINO_ARCH_ESP8266
@@ -2822,38 +2917,49 @@ void takeSleepPMMeasurements() {
 #else // If no dust sensor has been defined - use DUSTSENSOR_PMS5003_7003_BME280_0x76
   if (!strcmp(DUST_MODEL, "PMS7003")) {
     pms.wakeUp();
+    unsigned long wakeupStart = millis();
+    while (millis() - wakeupStart < TwoSec_interval * 5) {
 #ifndef ASYNC_WEBSERVER_ON
-    unsigned int current_2sec_Millis = millis();
-    previous_2sec_Millis = millis();
-    while (previous_2sec_Millis - current_2sec_Millis <= TwoSec_interval * 5) {
       WebServer.handleClient();
-      previous_2sec_Millis = millis();
-    }
-    previous_2sec_Millis = 0;
 #endif
-    pms.requestRead();
+      yield();
+      delay(10);
+    }
+    pms.passiveMode();
+    delay(100);
+    while (PMS_Serial.available()) {
+      PMS_Serial.read();
+    }
   }
 
   int counterNM1 = 0;
-  while (counterNM1 < NUMBEROFMEASUREMENTS) {
-#ifdef ASYNC_WEBSERVER_ON
+  int attempts = 0;
+  int maxAttempts = NUMBEROFMEASUREMENTS * 3;
+  while (counterNM1 < NUMBEROFMEASUREMENTS && attempts < maxAttempts) {
+    attempts++;
+    pms.requestRead();
     if (pms.readUntil(data)) {
       takeNormalnPMMeasurements();
       counterNM1++;
     }
-#else
-    unsigned int current_2sec_Millis = millis();
-    if (current_2sec_Millis - previous_2sec_Millis >= TwoSec_interval) {
-
-      if (pms.readUntil(data)) {
-        takeNormalnPMMeasurements();
-        counterNM1++;
-      }
-
-      previous_2sec_Millis = millis();
-    }
+#ifndef ASYNC_WEBSERVER_ON
     WebServer.handleClient();
 #endif
+    yield();
+    if (counterNM1 < NUMBEROFMEASUREMENTS && attempts < maxAttempts) {
+      unsigned long sampleWaitStart = millis();
+      while (millis() - sampleWaitStart < 1000) {
+#ifndef ASYNC_WEBSERVER_ON
+        WebServer.handleClient();
+#endif
+        yield();
+        delay(10);
+      }
+    }
+  }
+  if (counterNM1 > 0 && iPM > 0) {
+    averagePMCount(iPM);
+    iPM = 0;
   }
   if (DEBUG) {
 #ifdef ARDUINO_ARCH_ESP8266
@@ -2871,93 +2977,95 @@ void takeSleepPMMeasurements() {
 }
 
 void pm_calibration() {
+  calib1 = 1.0;
+  calib2 = 1.0;
+  calib = 1.0;
+
   // Automatic calibration - START
   if (!strcmp(MODEL, "white")) {
-    if (!strcmp(THP_MODEL, "BME280")) {
+    float temp = 20.0;
+    float humi = 50.0;
+    bool hasTHP = false;
 
+    if (!strcmp(THP_MODEL, "BME280")) {
 #ifdef ARDUINO_ARCH_ESP8266
       BMESensor.refresh(FIRST_THP_SDA, FIRST_THP_SCL);
-      if (int(BMESensor.temperature) < 5 or int(BMESensor.humidity) > 60) {
-        calib1 = float((200 - (BMESensor.humidity)) / 150);
-        calib2 = calib1 / 2;
-        calib = calib2;
-      } else {
-        calib = calib1;
+      if (checkBmeStatus()) {
+        temp = BMESensor.temperature;
+        humi = BMESensor.humidity;
+        hasTHP = true;
       }
 #elif defined ARDUINO_ARCH_ESP32
-      if (int(bme.readTemperature()) < 5 or int(bme.readHumidity()) > 60) {
-        calib1 = float((200 - (bme.readHumidity())) / 150);
-        calib2 = calib1 / 2;
-        calib = calib2;
-      } else {
-        calib = calib1;
+      if (checkBmeStatus()) {
+        temp = bme.readTemperature();
+        humi = bme.readHumidity();
+        hasTHP = true;
       }
 #endif
     } else if (!strcmp(THP_MODEL, "HTU21")) {
-      if (int(ht2x.readTemperature()) < 5 or int(ht2x.getCompensatedHumidity(int(ht2x.readTemperature()))) > 60) {
-        calib1 = float((200 - (ht2x.getCompensatedHumidity(int(ht2x.readTemperature())))) / 150);
-        calib2 = calib1 / 2;
-        calib = calib2;
-      } else {
-        calib = calib1;
+      if (checkHTU21DStatus()) {
+        temp = ht2x.readTemperature();
+        humi = ht2x.getCompensatedHumidity(temp);
+        hasTHP = true;
       }
     } else if (!strcmp(THP_MODEL, "DHT22")) {
-      if (int(dht.readTemperature()) < 5 or int(dht.readHumidity()) > 60) {
-        calib1 = float((200 - (dht.readHumidity())) / 150);
-        calib2 = calib1 / 2;
-        calib = calib2;
-      } else {
-        calib = calib1;
+      if (checkDHT22Status()) {
+        temp = dht.readTemperature();
+        humi = dht.readHumidity();
+        hasTHP = true;
       }
     } else if (!strcmp(THP_MODEL, "SHT1x")) {
-      if (int(sht1x.readTemperatureC()) < 5 or int(sht1x.readHumidity()) > 60) {
-        calib1 = float((200 - (sht1x.readHumidity())) / 150);
-        calib2 = calib1 / 2;
-        calib = calib2;
-      } else {
-        calib = calib1;
+      if (checkSHT1xStatus()) {
+        temp = sht1x.readTemperatureC();
+        humi = sht1x.readHumidity();
+        hasTHP = true;
       }
     }
 
+    if (hasTHP && (int(temp) < 5 || int(humi) > 60)) {
+      calib1 = float((200.0 - humi) / 150.0);
+      if (calib1 < 0.1) {
+        calib1 = 0.1;
+      }
+      calib2 = calib1 / 2.0;
+      calib = calib2;
+    } else {
+      calib = calib1;
+    }
   }
   // Automatic calibration - END
-
-  if (!strcmp(THP_MODEL, "BME280")) {
-    calib = calib1;
-  } else if (!strcmp(THP_MODEL, "HTU21")) {
-    calib = calib1;
-  } else if (!strcmp(THP_MODEL, "DHT22")) {
-    calib = calib1;
-  } else if (!strcmp(THP_MODEL, "SHT1x")) {
-    calib = calib1;
-  } else if (!strcmp(THP_MODEL, "BMP280")) {
-    calib = calib1;
-  } else if (!strcmp(THP_MODEL, "DS18B20")) {
-    calib = calib1;
-  }
-
 }
 
 void averagePM() {
-  averagePM1 = 0;
-  averagePM25 = 0;
-  averagePM10 = 0;
+  averagePMCount(NUMBEROFMEASUREMENTS);
+}
+
+void averagePMCount(unsigned char count) {
+  if (count == 0) {
+    return;
+  }
+  if (count > MAX_PM_MEASUREMENTS) {
+    count = MAX_PM_MEASUREMENTS;
+  }
+  unsigned long sumPM1 = 0;
+  unsigned long sumPM25 = 0;
+  unsigned long sumPM10 = 0;
 #ifdef DUSTSENSOR_SPS30
-  averagePM4 = 0;
+  unsigned long sumPM4 = 0;
 #endif
-  for (int i = 0; i < NUMBEROFMEASUREMENTS; i++) {
-    averagePM1 += pmMeasurements[i][0];
-    averagePM25 += pmMeasurements[i][1];
-    averagePM10  += pmMeasurements[i][2];
+  for (int i = 0; i < count; i++) {
+    sumPM1 += pmMeasurements[i][0];
+    sumPM25 += pmMeasurements[i][1];
+    sumPM10 += pmMeasurements[i][2];
 #ifdef DUSTSENSOR_SPS30
-    averagePM4 += pmMeasurements[i][3];
+    sumPM4 += pmMeasurements[i][3];
 #endif
   }
-  averagePM1 = averagePM1 / NUMBEROFMEASUREMENTS;
-  averagePM25 = averagePM25 / NUMBEROFMEASUREMENTS;
-  averagePM10 = averagePM10 / NUMBEROFMEASUREMENTS;
+  averagePM1 = sumPM1 / count;
+  averagePM25 = sumPM25 / count;
+  averagePM10 = sumPM10 / count;
 #ifdef DUSTSENSOR_SPS30
-  averagePM4 = averagePM4 / NUMBEROFMEASUREMENTS;
+  averagePM4 = sumPM4 / count;
 #endif
   if (DEBUG) {
 #ifdef ARDUINO_ARCH_ESP8266

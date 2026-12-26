@@ -20,7 +20,7 @@ static const char WEB_CONFIG_ADV_MQTT_PAGE_ALL[] PROGMEM = R"rawliteral(<html la
 		  	<a class='nav-link' href='/update'>%{UpdatePageTitle}%</a>
 		  </li>
 	    </ul>
-</div></nav><form method='GET' action='/config_adv_mqtt_save'>
+</div></nav><form method='POST' action='/config_adv_mqtt_save'>
 					<main role='main' class='container'><div class='jumbotron'>
 					<center><h1>Smogly - %{TEXT_ADVANCED_MQTT_PAGE}%</h1></center><br>%{TEXT_INSTRUCIONSLINK}%<br><br>
 						        <b>%{TEXT_MQTTSENDING}%: </b>%{MQTT_ON}%
@@ -39,12 +39,12 @@ static const char WEB_CONFIG_ADV_MQTT_PAGE_ALL[] PROGMEM = R"rawliteral(<html la
 								%{RestoreConfigButton}%
 								<br><br></center><hr><br><center>
 								%{SubmitButton}%
-										</form></center>
-<br><hr><center><a href='http://smogly.org/' target='_blank'>Smogly</a> &#9830; <a href='https://hs-silesia.pl' target='_blank'>Hackerspace Silesia</a> &#9830;
+										</center>
+<br><hr><center><a href='https://smogly.org/' target='_blank' rel='noopener noreferrer'>Smogly</a> &#9830; <a href='https://hs-silesia.pl' target='_blank' rel='noopener noreferrer'>Hackerspace Silesia</a> &#9830;
 	<script type='text/javascript'>
   		document.write(new Date().getFullYear());
 	</script>
-	</center></div></main></form>
+	</center></div></main>
 			<script src='https://code.jquery.com/jquery-3.4.1.slim.min.js' integrity='sha384-J6qa4849blE2+poT4WnyKhv5vZF5SrPo0iEjwBvKU7imGFAV0wwj1yYfoRSJoZ+n' crossorigin='anonymous'></script>
 			<script src='https://cdn.jsdelivr.net/npm/popper.js@1.16.0/dist/umd/popper.min.js' integrity='sha384-Q6E9RHvbIyZFJoft+2mJbHaEWldlvI9IOYy5n3zV9zzTtmI3UksdQRVvoxMfooAo' crossorigin='anonymous'></script>
 			<script src='https://stackpath.bootstrapcdn.com/bootstrap/4.4.1/js/bootstrap.min.js' integrity='sha384-wfSDF2E50Y2D1uUdj0O3uMBJnjuUD4Ih7YwaYd1iqfktj0Uod8GCExl3Og8ifwB6' crossorigin='anonymous'></script>

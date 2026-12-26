@@ -102,27 +102,27 @@ private:
   }
   //---------------Reads an 8 bit value over I2C
   uint8_t read8(byte reg) {
-    uint8_t value;
+    uint8_t value = 0;
 
     Wire.beginTransmission((uint8_t)_i2caddr);
     Wire.write((uint8_t)reg);
     Wire.endTransmission();
-    Wire.requestFrom((uint8_t)_i2caddr, (byte)1);
-    value = Wire.read();
-    Wire.endTransmission();
+    if (Wire.requestFrom((uint8_t)_i2caddr, (byte)1) == 1) {
+      value = Wire.read();
+    }
 
     return value;
   };
   //---------------Reads a 16 bit value over I2C
   uint16_t read16(byte reg) {
-    uint16_t value;
+    uint16_t value = 0;
 
     Wire.beginTransmission((uint8_t)_i2caddr);
     Wire.write((uint8_t)reg);
     Wire.endTransmission();
-    Wire.requestFrom((uint8_t)_i2caddr, (byte)2);
-    value = (Wire.read() << 8) | Wire.read();
-    Wire.endTransmission();
+    if (Wire.requestFrom((uint8_t)_i2caddr, (byte)2) == 2) {
+      value = ((uint16_t)Wire.read() << 8) | Wire.read();
+    }
 
     return value;
   };
@@ -160,8 +160,8 @@ private:
     _bme280_calib.dig_H1 = read8(BME280_REGISTER_DIG_H1);
     _bme280_calib.dig_H2 = readS16_LE(BME280_REGISTER_DIG_H2);
     _bme280_calib.dig_H3 = read8(BME280_REGISTER_DIG_H3);
-    _bme280_calib.dig_H4 = (read8(BME280_REGISTER_DIG_H4) << 4) | (read8(BME280_REGISTER_DIG_H4+1) & 0xF);
-    _bme280_calib.dig_H5 = (read8(BME280_REGISTER_DIG_H5+1) << 4) | (read8(BME280_REGISTER_DIG_H5) >> 4);
+    _bme280_calib.dig_H4 = ((int16_t)(int8_t)read8(BME280_REGISTER_DIG_H4) << 4) | (read8(BME280_REGISTER_DIG_H4+1) & 0xF);
+    _bme280_calib.dig_H5 = ((int16_t)(int8_t)read8(BME280_REGISTER_DIG_H5+1) << 4) | (read8(BME280_REGISTER_DIG_H5) >> 4);
     _bme280_calib.dig_H6 = (int8_t)read8(BME280_REGISTER_DIG_H6);
   };
 
@@ -186,7 +186,12 @@ public:
   void refresh(int FIRST_THP_SDA, int FIRST_THP_SCL) {
     //------------------temperature
     //int32_t var1, var2;
-	begin(FIRST_THP_SDA, FIRST_THP_SCL);
+    if (!begin(FIRST_THP_SDA, FIRST_THP_SCL)) {
+      temperature = 0;
+      pressure = 0;
+      humidity = 0;
+      return;
+    }
 
     int32_t adc_T = read16(BME280_REGISTER_TEMPDATA);
     adc_T <<= 8;
@@ -253,7 +258,6 @@ public:
     v_x1_u32r = (v_x1_u32r > 419430400) ? 419430400 : v_x1_u32r;
     float h = (v_x1_u32r>>12);
     humidity = h / 1024.0;
-	Wire.endTransmission();
   };
 
   //float pressureToAltitude(float seaLevel, float atmospheric) {
@@ -266,11 +270,7 @@ public:
   
   //float seaLevelForAltitude(float altitude = 150.50, float atmospheric) {
   float seaLevelForAltitude(float altitude = 150.50) {
-//	    float seaLevelForAltitude(float altitude = MYALTITUDE) {
-			///float atmospheric = pressure / 100.0F;    //hPa
-		 //float atmospheric = pressure;               //Pa    
-			 	 //return pow((altitude/44330.0) + 1.0, 5.257F) * atmospheric;
-			return (pow((altitude / 44330.0) + 1.0, 5.255F) * pressure)/100;
+    return (pressure / 100.0F) / pow(1.0F - (altitude / 44330.0F), 5.255F);
   };
  
 };

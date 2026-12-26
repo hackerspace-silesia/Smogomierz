@@ -117,9 +117,9 @@ bool DEEPSLEEP_ON = false;
 
 bool DEBUG = false;
 #ifdef ARDUINO_ARCH_ESP8266
-bool AUTOUPDATE_ON = true;
+bool AUTOUPDATE_ON = false;
 #elif defined ARDUINO_ARCH_ESP32
-bool AUTOUPDATE_ON = true;
+bool AUTOUPDATE_ON = false;
 #endif
 
 bool CONFIG_AUTH = false;

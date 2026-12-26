@@ -108,7 +108,7 @@ static const char WEB_PAGE_FOOTER[] PROGMEM = R"rawliteral(<br><hr><center><a hr
 
 	const char WEB_CONFIG_PAGE_MQTT_TEXTIMPUT[] PROGMEM = "<input type='text' maxlength='120' size='32' name='{key}' value='{value}'>{postfix}";
 
-	const char WEB_CONFIG_PAGE_PASSWDINPUT[] = "<input type='password' maxlength='255' size='20' name='{key}' value='{value}'> {postfix}<br />";
+	const char WEB_CONFIG_PAGE_PASSWDINPUT[] = "<input type='password' maxlength='255' size='20' name='{key}' value='{value}' placeholder='{placeholder}' autocomplete='new-password'> {postfix}<br />";
 
 	const char WEB_CONFIG_PAGE_INTINPUT[] PROGMEM = "<input type='number' step='1' maxlength='255' name='{key}' value='{value}'> {postfix}<br />";
 

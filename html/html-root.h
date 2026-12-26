@@ -26,6 +26,7 @@ static const char WEB_ROOT_PAGE_ALL[] PROGMEM = R"rawliteral(<html lang='%{Langu
 						%{WEB_UPDATE_INFO_WARNING}%
 						%{WEB_ROOT_PAGE_MEASUREMENTS_THP1}%
 						%{WEB_ROOT_PAGE_MEASUREMENTS_AIR}%
+						%{WEB_ROOT_PAGE_LUFTDATEN_GRAPH}%
 			<br><hr><center><a href='https://smogly.org/' target='_blank' rel='noopener noreferrer'>Smogly</a> &#9830; <a href='https://hs-silesia.pl' target='_blank' rel='noopener noreferrer'>Hackerspace Silesia</a> &#9830;
 											<script type='text/javascript'>
 										  		document.write(new Date().getFullYear());
@@ -55,3 +56,16 @@ static const char WEB_ROOT_PAGE_MEASUREMENTS_AIR[] PROGMEM = R"rawliteral(<h2>{T
 					<h3>PM1: {averagePM1} µg/m³</h3>
 					<h3>PM2.5: {colorAveragePM25} {averagePM25} µg/m³</h3>
 					<h3>PM10: {colorAveragePM10} {averagePM10} µg/m³</h3>)rawliteral";
+
+static const char WEB_ROOT_PAGE_LUFTDATEN_PM_GRAPH[] PROGMEM = R"rawliteral(<hr>
+						<iframe src='https://maps.sensor.community/grafana/d-solo/000000004/single-sensor-view?orgId=1&panelId=2&var-node={NODE_LUFTDATEN_ID}' frameborder='0' height='300px' width='100&#37;'></iframe><br/>
+						<iframe src='https://maps.sensor.community/grafana/d-solo/000000004/single-sensor-view?orgId=1&panelId=1&var-node={NODE_LUFTDATEN_ID}' frameborder='0' height='300px' width='100&#37;'></iframe>)rawliteral";
+
+static const char WEB_ROOT_PAGE_LUFTDATEN_TEMP_GRAPH[] PROGMEM = R"rawliteral(<br/>
+						<iframe src='https://maps.sensor.community/grafana/d-solo/000000004/single-sensor-view?orgId=1&panelId=4&var-node={NODE_LUFTDATEN_THP_ID}' frameborder='0' height='300px' width='100&#37;'></iframe>)rawliteral";
+
+static const char WEB_ROOT_PAGE_LUFTDATEN_HUMI_GRAPH[] PROGMEM = R"rawliteral(<br/>
+						<iframe src='https://maps.sensor.community/grafana/d-solo/000000004/single-sensor-view?orgId=1&panelId=6&var-node={NODE_LUFTDATEN_THP_ID}' frameborder='0' height='300px' width='100&#37;'></iframe>)rawliteral";
+
+static const char WEB_ROOT_PAGE_LUFTDATEN_PRESS_GRAPH[] PROGMEM = R"rawliteral(<br/>
+						<iframe src='https://maps.sensor.community/grafana/d-solo/000000004/single-sensor-view?orgId=1&panelId=8&var-node={NODE_LUFTDATEN_THP_ID}' frameborder='0' height='300px' width='100&#37;'></iframe>)rawliteral";

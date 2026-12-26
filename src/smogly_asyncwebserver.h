@@ -239,6 +239,32 @@ static String handle_root_processor(const String& var)
     }
   }
 
+  if (var == F("{WEB_ROOT_PAGE_LUFTDATEN_GRAPH}")) {
+    if (LUFTDATEN_GRAPH_ON) {
+      if (LUFTDATEN_APIID > 0 && strcmp(DUST_MODEL, "Non") != 0) {
+        String pmGraph = FPSTR(WEB_ROOT_PAGE_LUFTDATEN_PM_GRAPH);
+        pmGraph.replace(F("{NODE_LUFTDATEN_ID}"), String(LUFTDATEN_APIID));
+        message += pmGraph;
+      }
+      if (LUFTDATEN_THP_APIID > 0 && strcmp(THP_MODEL, "Non") != 0) {
+        String tempGraph = FPSTR(WEB_ROOT_PAGE_LUFTDATEN_TEMP_GRAPH);
+        tempGraph.replace(F("{NODE_LUFTDATEN_THP_ID}"), String(LUFTDATEN_THP_APIID));
+        message += tempGraph;
+
+        if (!strcmp(THP_MODEL, "BME280") || !strcmp(THP_MODEL, "HTU21") || !strcmp(THP_MODEL, "DHT22") || !strcmp(THP_MODEL, "SHT1x")) {
+          String humiGraph = FPSTR(WEB_ROOT_PAGE_LUFTDATEN_HUMI_GRAPH);
+          humiGraph.replace(F("{NODE_LUFTDATEN_THP_ID}"), String(LUFTDATEN_THP_APIID));
+          message += humiGraph;
+        }
+        if (!strcmp(THP_MODEL, "BME280") || !strcmp(THP_MODEL, "BMP280")) {
+          String pressGraph = FPSTR(WEB_ROOT_PAGE_LUFTDATEN_PRESS_GRAPH);
+          pressGraph.replace(F("{NODE_LUFTDATEN_THP_ID}"), String(LUFTDATEN_THP_APIID));
+          message += pressGraph;
+        }
+      }
+    }
+  }
+
   return message;
   message = "";
 }
@@ -1341,7 +1367,13 @@ static String handle_config_services_processor(const String& var)
     message += String(TEXT_LUFTDATEN_GRAPH_ON);
   }
   if (var == F("{LUFTDATEN_GRAPH_ON}")) {
-      message += (_addBoolSelect(F("LUFTDATEN_GRAPH_ON"), LUFTDATEN_GRAPH_ON));
+    message += (_addBoolSelect(F("LUFTDATEN_GRAPH_ON"), LUFTDATEN_GRAPH_ON));
+  }
+  if (var == F("{LUFTDATEN_APIID}")) {
+    message += (_addIntInput(F("LUFTDATEN_APIID"), LUFTDATEN_APIID));
+  }
+  if (var == F("{LUFTDATEN_THP_APIID}")) {
+    message += (_addIntInput(F("LUFTDATEN_THP_APIID"), LUFTDATEN_THP_APIID));
   }
   
   if (var == F("{TEXT_AQIECOSENDING}")) {
@@ -2638,6 +2670,16 @@ static void handle_config_services_save(AsyncWebServerRequest *request) {
   
   if (request->hasParam("LUFTDATEN_GRAPH_ON", true)) {
     LUFTDATEN_GRAPH_ON = _parseAsBool(request->getParam("LUFTDATEN_GRAPH_ON", true)->value());
+  }
+
+  if (request->hasParam("LUFTDATEN_APIID", true)) {
+    int pmId = (request->getParam("LUFTDATEN_APIID", true)->value()).toInt();
+    LUFTDATEN_APIID = pmId > 0 ? pmId : 0;
+  }
+
+  if (request->hasParam("LUFTDATEN_THP_APIID", true)) {
+    int thpId = (request->getParam("LUFTDATEN_THP_APIID", true)->value()).toInt();
+    LUFTDATEN_THP_APIID = thpId > 0 ? thpId : 0;
   }
   
   

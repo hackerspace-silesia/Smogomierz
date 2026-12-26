@@ -366,6 +366,9 @@ unsigned long previous_2sec_Millis = 0;
 static unsigned long WIFI_RECONNECT_interval = 60UL * 1000UL; // 1 minute
 unsigned long previous_WIFI_RECONNECT_Millis = 0;
 
+static unsigned long LUFTDATEN_ID_RETRY_interval = 5UL * 60UL * 1000UL; // 5 minutes
+unsigned long previous_LUFTDATEN_ID_RETRY_Millis = 0;
+
 static unsigned long REBOOT_interval = 24UL * 60UL * 60UL * 1000UL; // 24 hours
 unsigned long previous_REBOOT_Millis = 0;
 
@@ -373,6 +376,19 @@ unsigned long previous_REBOOT_Millis = 0;
 
 #define MAX_PM_MEASUREMENTS 60
 void averagePMCount(unsigned char count);
+#if defined(DUSTSENSOR_PMS5003_7003_BME280_0x76) || defined(DUSTSENSOR_PMS5003_7003_BME280_0x77) || (!defined(DUSTSENSOR_SDS011_21) && !defined(DUSTSENSOR_HPMA115S0) && !defined(DUSTSENSOR_SPS30))
+#define USE_NONBLOCKING_PMS_SLEEP 1
+enum PMSSleepState {
+  PMS_STATE_IDLE,
+  PMS_STATE_WARMUP,
+  PMS_STATE_WAIT_READ,
+  PMS_STATE_WAIT_INTERVAL
+};
+static PMSSleepState pmsSleepState = PMS_STATE_IDLE;
+static unsigned long pmsStateMillis = 0;
+static unsigned char pmsSampleCount = 0;
+static unsigned char pmsAttemptCount = 0;
+#endif
 #ifdef DUSTSENSOR_SPS30
 static unsigned short pmMeasurements[MAX_PM_MEASUREMENTS][4];
 #else
@@ -1345,6 +1361,7 @@ void setup() {
   WiFi.mode(WIFI_STA);
 #ifdef ARDUINO_ARCH_ESP8266
   WiFi.setAutoConnect(true);
+  WiFi.setSleepMode(WIFI_NONE_SLEEP);
   WiFi.hostname(device_name);
 #elif defined ARDUINO_ARCH_ESP32
   WiFi.setHostname(device_name);
@@ -1365,7 +1382,9 @@ void setup() {
 #endif
     WiFi.mode(WIFI_STA); // https://github.com/hackerspace-silesia/Smogomierz/issues/47#issue-496810438
     WiFi.setAutoReconnect(true);
-#ifdef ARDUINO_ARCH_ESP32
+#ifdef ARDUINO_ARCH_ESP8266
+    WiFi.setSleepMode(WIFI_NONE_SLEEP);
+#elif defined ARDUINO_ARCH_ESP32
     WiFi.setSleep(false); // https://github.com/espressif/arduino-esp32/issues/962#issuecomment-522899519
 #endif
   } else {
@@ -1546,8 +1565,9 @@ void setup() {
   delay(300);
 #endif
 
+  // Defer initial Sensor.Community ID lookup by 15s so web UI is immediately responsive after boot.
   if (LUFTDATEN_GRAPH_ON) {
-    getAPIIDFromLuftdaten();
+    previous_LUFTDATEN_ID_RETRY_Millis = millis() - (LUFTDATEN_ID_RETRY_interval - 15000UL);
   }
 
   // HomeKit -- START
@@ -1620,6 +1640,18 @@ void loop() {
     if (nowWifi - previous_WIFI_RECONNECT_Millis >= WIFI_RECONNECT_interval) {
       previous_WIFI_RECONNECT_Millis = nowWifi;
       WiFi.reconnect();
+    }
+  }
+
+  if (LUFTDATEN_GRAPH_ON && WiFi.status() == WL_CONNECTED) {
+    bool needDustId = (LUFTDATEN_APIID == 0 && strcmp(DUST_MODEL, "Non") != 0);
+    bool needThpId = (LUFTDATEN_THP_APIID == 0 && strcmp(THP_MODEL, "Non") != 0);
+    if (needDustId || needThpId) {
+      unsigned long nowLuft = millis();
+      if (nowLuft - previous_LUFTDATEN_ID_RETRY_Millis >= LUFTDATEN_ID_RETRY_interval) {
+        previous_LUFTDATEN_ID_RETRY_Millis = nowLuft;
+        getAPIIDFromLuftdaten();
+      }
     }
   }
 
@@ -1724,6 +1756,31 @@ void loop() {
 #endif
 
     } else {
+#ifdef USE_NONBLOCKING_PMS_SLEEP
+      if (!strcmp(DUST_MODEL, "PMS7003")) {
+        if (pmsSleepState == PMS_STATE_IDLE) {
+          if (current_DUST_Millis - previous_DUST_Millis >= DUST_interval) {
+            if (DEBUG) {
+#ifdef ARDUINO_ARCH_ESP8266
+              Serial.println(F("\nNormal Mode: waking PM sensor..."));
+#elif defined ARDUINO_ARCH_ESP32
+              Serial.println(("\nNormal Mode: waking PM sensor..."));
+#endif
+            }
+            pms.wakeUp();
+            pmsStateMillis = current_DUST_Millis;
+            pmsSleepState = PMS_STATE_WARMUP;
+          }
+        } else {
+          updatePMSSleepCycle();
+        }
+      } else {
+        if (current_DUST_Millis - previous_DUST_Millis >= DUST_interval) {
+          takeSleepPMMeasurements();
+          previous_DUST_Millis = millis();
+        }
+      }
+#else
       if (current_DUST_Millis - previous_DUST_Millis >= DUST_interval) {
         if (DEBUG) {
 #ifdef ARDUINO_ARCH_ESP8266
@@ -1735,6 +1792,7 @@ void loop() {
         takeSleepPMMeasurements();
         previous_DUST_Millis = millis();
       }
+#endif
     }
   } else {
     if (DEEPSLEEP_ON == true) {
@@ -2669,6 +2727,74 @@ void takeNormalnPMMeasurements() {
   }
 
 }
+
+#ifdef USE_NONBLOCKING_PMS_SLEEP
+void updatePMSSleepCycle() {
+  unsigned long now = millis();
+  switch (pmsSleepState) {
+    case PMS_STATE_IDLE:
+      return;
+    case PMS_STATE_WARMUP:
+      if (now - pmsStateMillis >= TwoSec_interval * 5) {
+        pms.passiveMode();
+        while (PMS_Serial.available()) {
+          PMS_Serial.read();
+        }
+        pmsSampleCount = 0;
+        pmsAttemptCount = 0;
+        iPM = 0;
+        pm_calibration();
+        pms.requestRead();
+        pmsStateMillis = now;
+        pmsSleepState = PMS_STATE_WAIT_READ;
+      }
+      break;
+    case PMS_STATE_WAIT_READ:
+      if (pms.read(data)) {
+        takeNormalnPMMeasurements();
+        pmsSampleCount++;
+        pmsAttemptCount++;
+        if (pmsSampleCount >= NUMBEROFMEASUREMENTS) {
+          if (iPM > 0) {
+            averagePMCount(iPM);
+            iPM = 0;
+          }
+          pms.sleep();
+          pmsSleepState = PMS_STATE_IDLE;
+          previous_DUST_Millis = now;
+        } else {
+          pmsStateMillis = now;
+          pmsSleepState = PMS_STATE_WAIT_INTERVAL;
+        }
+      } else if (now - pmsStateMillis >= 1000UL) {
+        pmsAttemptCount++;
+        if (pmsAttemptCount >= NUMBEROFMEASUREMENTS * 3) {
+          if (pmsSampleCount > 0 && iPM > 0) {
+            averagePMCount(iPM);
+            iPM = 0;
+          }
+          pms.sleep();
+          pmsSleepState = PMS_STATE_IDLE;
+          previous_DUST_Millis = now;
+        } else {
+          pmsStateMillis = now;
+          pmsSleepState = PMS_STATE_WAIT_INTERVAL;
+        }
+      }
+      break;
+    case PMS_STATE_WAIT_INTERVAL:
+      if (now - pmsStateMillis >= 1000UL) {
+        while (PMS_Serial.available()) {
+          PMS_Serial.read();
+        }
+        pms.requestRead();
+        pmsStateMillis = now;
+        pmsSleepState = PMS_STATE_WAIT_READ;
+      }
+      break;
+  }
+}
+#endif
 
 void takeSleepPMMeasurements() {
   if (DEBUG) {

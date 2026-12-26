@@ -215,6 +215,30 @@ void handle_root() {
     }
   }
 
+  if (LUFTDATEN_GRAPH_ON) {
+    if (LUFTDATEN_APIID > 0 && strcmp(DUST_MODEL, "Non") != 0) {
+      String pmGraph = FPSTR(WEB_ROOT_PAGE_LUFTDATEN_PM_GRAPH);
+      pmGraph.replace(F("{NODE_LUFTDATEN_ID}"), String(LUFTDATEN_APIID));
+      message += pmGraph;
+    }
+    if (LUFTDATEN_THP_APIID > 0 && strcmp(THP_MODEL, "Non") != 0) {
+      String tempGraph = FPSTR(WEB_ROOT_PAGE_LUFTDATEN_TEMP_GRAPH);
+      tempGraph.replace(F("{NODE_LUFTDATEN_THP_ID}"), String(LUFTDATEN_THP_APIID));
+      message += tempGraph;
+
+      if (!strcmp(THP_MODEL, "BME280") || !strcmp(THP_MODEL, "HTU21") || !strcmp(THP_MODEL, "DHT22") || !strcmp(THP_MODEL, "SHT1x")) {
+        String humiGraph = FPSTR(WEB_ROOT_PAGE_LUFTDATEN_HUMI_GRAPH);
+        humiGraph.replace(F("{NODE_LUFTDATEN_THP_ID}"), String(LUFTDATEN_THP_APIID));
+        message += humiGraph;
+      }
+      if (!strcmp(THP_MODEL, "BME280") || !strcmp(THP_MODEL, "BMP280")) {
+        String pressGraph = FPSTR(WEB_ROOT_PAGE_LUFTDATEN_PRESS_GRAPH);
+        pressGraph.replace(F("{NODE_LUFTDATEN_THP_ID}"), String(LUFTDATEN_THP_APIID));
+        message += pressGraph;
+      }
+    }
+  }
+
   message += FPSTR(WEB_PAGE_FOOTER);
   
   if (DEBUG) {
@@ -1636,6 +1660,17 @@ void handle_config_services_post() {
 
   SMOGLIST_ON = _parseAsBool(WebServer.arg("SMOGLIST_ON"));
   LUFTDATEN_ON = _parseAsBool(WebServer.arg("LUFTDATEN_ON"));
+  if (WebServer.hasArg("LUFTDATEN_GRAPH_ON")) {
+    LUFTDATEN_GRAPH_ON = _parseAsBool(WebServer.arg("LUFTDATEN_GRAPH_ON"));
+  }
+  if (WebServer.hasArg("LUFTDATEN_APIID")) {
+    int pmId = WebServer.arg("LUFTDATEN_APIID").toInt();
+    LUFTDATEN_APIID = pmId > 0 ? pmId : 0;
+  }
+  if (WebServer.hasArg("LUFTDATEN_THP_APIID")) {
+    int thpId = WebServer.arg("LUFTDATEN_THP_APIID").toInt();
+    LUFTDATEN_THP_APIID = thpId > 0 ? thpId : 0;
+  }
 
   AQI_ECO_ON = _parseAsBool(WebServer.arg("AQI_ECO_ON"));
   _parseAsCString(AQI_ECO_HOST, WebServer.arg("AQI_ECO_HOST"), sizeof(AQI_ECO_HOST));

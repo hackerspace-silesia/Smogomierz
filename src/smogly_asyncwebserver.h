@@ -84,11 +84,11 @@ static String handle_root_processor(const String& var)
   }
 
   if (!strcmp(THP_MODEL, "Non")) {
-    if (var == F("{WEB_ROOT_PAGE_MEASUREMENTS_THP1")) {
+    if (var == F("{ROOT_PAGE_THP1}")) {
       message += "";
     }
   } else {
-    if (var == F("{WEB_ROOT_PAGE_MEASUREMENTS_THP1")) {
+    if (var == F("{ROOT_PAGE_THP1}")) {
       takeTHPMeasurements();
       message += String(WEB_ROOT_PAGE_MEASUREMENTS_THP1);
       message.replace(F("{TEXT_WEATHER}"), String(TEXT_WEATHER));
@@ -869,7 +869,7 @@ static String handle_config_device_processor(const String& var)
     message += (_addDUST_MODELSelect(F("DUST_MODEL"), DUST_MODEL));
   }
 
-  if (var == F("{WEB_CONFIG_DEVICE_PAGE_FIRST_TH")) {
+  if (var == F("{DEV_FIRST_THP_PINS}")) {
     if (strcmp(THP_MODEL, "Non")) {
       message += String(WEB_CONFIG_DEVICE_PAGE_FIRST_THP_PINS);
     } else {
@@ -904,45 +904,8 @@ static String handle_config_device_processor(const String& var)
     }
   }
 
-  // SECOND_THP CONFIG
-  /*
-  if (var == F("{WEB_CONFIG_DEVICE_PAGE_SECOND_T")) {
-    if (strcmp(THP_MODEL, "Non")) {
-      message += String(WEB_CONFIG_DEVICE_PAGE_SECOND_THP_PINS);
-    } else {
-      message += ("");
-    }
-  }
-  if (var == F("{TEXT_SECOND_THP}")) {
-    message += String(TEXT_SECOND_THP);
-  }
-  if (var == F("{SECOND_THP}")) {
-    message += (_addBoolSelect("SECOND_THP", SECOND_THP));
-  }
-  
-  if (SECOND_THP) {	
-   if (var == F("{SECOND_THP_PINS_CONFIG}")) {
-      message += String(WEB_CONFIG_DEVICE_PAGE_SECOND_THP_PINS_CONFIG);
-    }
-  if (var == F("{TEXT_SECOND_THP_SDA_SCL}")) {
-    message += String(TEXT_SECOND_THP_SDA_SCL);
-  }
-  if (var == F("{TEXT_SECOND_THP_SDA}")) {
-    message += String(TEXT_SECOND_THP_SDA);
-  }
-  if (var == F("{SECOND_THP_SDA}")) {
-    message += (_add_SECOND_THP_SDA_SCL_Select(F("CONFIG_SECOND_THP_SDA"), CONFIG_SECOND_THP_SDA));
-  }
-  if (var == F("{TEXT_SECOND_THP_SCL}")) {
-    message += String(TEXT_SECOND_THP_SCL);
-  }
-  if (var == F("{SECOND_THP_SCL}")) {
-    message += (_add_SECOND_THP_SDA_SCL_Select(F("CONFIG_SECOND_THP_SCL"), CONFIG_SECOND_THP_SCL));
-  }	
-}
-*/
 
-  if (var == F("{WEB_CONFIG_DEVICE_PAGE_DUST_PIN")) {
+  if (var == F("{DEV_DUST_PINS}")) {
 	 if (strcmp(DUST_MODEL, "Non")) {
       message += String(WEB_CONFIG_DEVICE_PAGE_DUST_PINS);
     } else {
@@ -1106,7 +1069,7 @@ static String handle_config_device_processor(const String& var)
   }
   
   if (HOMEKIT_SUPPORT == true and String(homekit_is_paired()) == "1") {
-  if (var == F("{WEB_CONFIG_DEVICE_HOMEKIT_RESET")) {
+  if (var == F("{DEV_HK_RESET_PAIR}")) {
     message += String(WEB_CONFIG_DEVICE_HOMEKIT_RESET_PAIR);
   }
   if (var == F("{TEXT_HOMEKIT_IS_PAIRED}")) {
@@ -1642,7 +1605,7 @@ static String handle_config_services_processor(const String& var)
     if (var == F("{MQTT_DEVICENAME_IN_TOPIC}")) {
     message += (_addBoolSelect(F("MQTT_DEVICENAME_IN_TOPIC"), MQTT_DEVICENAME_IN_TOPIC));
     }
-    if (var == F("{TEXT_MQTT_SLASH_AT_THE_BEGINNIN")) {
+    if (var == F("{TEXT_MQTT_SLASH_BEGIN}")) {
     message += (TEXT_MQTT_SLASH_AT_THE_BEGINNING);
     }
     if (var == F("{MQTT_SLASH_AT_THE_BEGINNING}")) {
@@ -1779,7 +1742,7 @@ static String handle_adv_mqtt_config_processor(const String& var)
   if (var == F("{MQTT_DEVICENAME_IN_TOPIC}")) {
     message += (_addBoolSelect(F("MQTT_DEVICENAME_IN_TOPIC"), MQTT_DEVICENAME_IN_TOPIC));
   }
-  if (var == F("{TEXT_MQTT_SLASH_AT_THE_BEGINNIN")) {
+  if (var == F("{TEXT_MQTT_SLASH_BEGIN}")) {
     message += String(TEXT_MQTT_SLASH_AT_THE_BEGINNING);
   }
   if (var == F("{MQTT_SLASH_AT_THE_BEGINNING}")) {
@@ -1793,7 +1756,7 @@ static String handle_adv_mqtt_config_processor(const String& var)
   }
 
  if(MQTT_ON){
-  if (var == F("{WEB_CONFIG_ADV_MQTT_PAGE_CONFIG}%")) {
+  if (var == F("{ADV_MQTT_PAGE_CFG}")) {
 	  /*
     if (!MQTT_SLASH_AT_THE_BEGINNING && MQTT_SLASH_AT_THE_END) {
       message += String(WEB_CONFIG_ADV_MQTT_PAGE_CONFIG1);
@@ -1978,7 +1941,7 @@ static void handle_adv_mqtt_config(AsyncWebServerRequest *request) {
   message.replace(F("{TEXT_MQTT_DEVICENAME_IN_TOPIC}"), (TEXT_MQTT_DEVICENAME_IN_TOPIC));
   message.replace(F("{MQTT_DEVICENAME_IN_TOPIC}"), _addBoolSelect("MQTT_DEVICENAME_IN_TOPIC", MQTT_DEVICENAME_IN_TOPIC));
 
-  message.replace(F("{TEXT_MQTT_SLASH_AT_THE_BEGINNING}"), (TEXT_MQTT_SLASH_AT_THE_BEGINNING));
+  message.replace(F("{TEXT_MQTT_SLASH_BEGIN}"), (TEXT_MQTT_SLASH_AT_THE_BEGINNING));
   message.replace(F("{MQTT_SLASH_AT_THE_BEGINNING}"), _addBoolSelect("MQTT_SLASH_AT_THE_BEGINNING", MQTT_SLASH_AT_THE_BEGINNING));
 
   message.replace(F("{TEXT_MQTT_SLASH_AT_THE_END}"), (TEXT_MQTT_SLASH_AT_THE_END));

@@ -24,7 +24,7 @@ static const char WEB_ROOT_PAGE_ALL[] PROGMEM = R"rawliteral(<html lang='%{Langu
 					<main role='main' class='container'><div class='jumbotron'>
 						<center><h1>Smogly</h1><br>
 						%{WEB_UPDATE_INFO_WARNING}%
-						%{WEB_ROOT_PAGE_MEASUREMENTS_THP1}%
+						%{ROOT_PAGE_THP1}%
 						%{WEB_ROOT_PAGE_MEASUREMENTS_AIR}%
 						%{WEB_ROOT_PAGE_LUFTDATEN_GRAPH}%
 			<br><hr><center><a href='https://smogly.org/' target='_blank' rel='noopener noreferrer'>Smogly</a> &#9830; <a href='https://hs-silesia.pl' target='_blank' rel='noopener noreferrer'>Hackerspace Silesia</a> &#9830;

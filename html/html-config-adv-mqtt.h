@@ -32,9 +32,9 @@ static const char WEB_CONFIG_ADV_MQTT_PAGE_ALL[] PROGMEM = R"rawliteral(<html la
 								<br><br>
 								<b>%{TEXT_MQTT_IP_IN_TOPIC}%: </b>%{MQTT_IP_IN_TOPIC}%
 								<b>%{TEXT_MQTT_DEVICENAME_IN_TOPIC}%: </b>%{MQTT_DEVICENAME_IN_TOPIC}%
-								<b>%{TEXT_MQTT_SLASH_AT_THE_BEGINNING}%: </b>%{MQTT_SLASH_AT_THE_BEGINNING}%
+								<b>%{TEXT_MQTT_SLASH_BEGIN}%: </b>%{MQTT_SLASH_AT_THE_BEGINNING}%
 								<b>%{TEXT_MQTT_SLASH_AT_THE_END}%: </b>%{MQTT_SLASH_AT_THE_END}%
-								<br>%{WEB_CONFIG_ADV_MQTT_PAGE_CONFIG}%<br>
+								<br>%{ADV_MQTT_PAGE_CFG}%<br>
 								<hr><center><br>
 								%{RestoreConfigButton}%
 								<br><br></center><hr><br><center>

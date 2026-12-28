@@ -32,6 +32,26 @@ static const char WEB_ROOT_PAGE_ALL[] PROGMEM = R"rawliteral(<html lang='%{Langu
 										  		document.write(new Date().getFullYear());
 											</script>
 											</center></div></main>
+					<script type='text/javascript'>
+					(function(){
+					  function setVal(id,v,c){var e=document.getElementById(id);if(!e||v===undefined||v===null||isNaN(v))return;e.textContent=Math.round(v);if(c)e.style.color=c;}
+					  function pm25Col(v){return v<=10?'#61EEE4':v<=20?'#5BCAAA':v<=25?'#EEE25D':v<=50?'#F95459':'#920736';}
+					  function pm10Col(v){return v<=20?'#61EEE4':v<=35?'#5BCAAA':v<=50?'#EEE25D':v<=100?'#F95459':'#920736';}
+					  function refresh(){
+					    fetch('/api',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){
+					      if(!d)return;
+					      setVal('val-temp',d.temperature);
+					      setVal('val-humi',d.humidity);
+					      setVal('val-press',d.pressure);
+					      setVal('val-dew',d.dewpoint);
+					      setVal('val-pm1',d.pm1);
+					      if(typeof d.pm25==='number')setVal('val-pm25',d.pm25,pm25Col(d.pm25));
+					      if(typeof d.pm10==='number')setVal('val-pm10',d.pm10,pm10Col(d.pm10));
+					    }).catch(function(){});
+					  }
+					  setInterval(refresh,60000);
+					})();
+					</script>
 					<script src='https://code.jquery.com/jquery-3.4.1.slim.min.js' integrity='sha384-J6qa4849blE2+poT4WnyKhv5vZF5SrPo0iEjwBvKU7imGFAV0wwj1yYfoRSJoZ+n' crossorigin='anonymous'></script>
 					<script src='https://cdn.jsdelivr.net/npm/popper.js@1.16.0/dist/umd/popper.min.js' integrity='sha384-Q6E9RHvbIyZFJoft+2mJbHaEWldlvI9IOYy5n3zV9zzTtmI3UksdQRVvoxMfooAo' crossorigin='anonymous'></script>
 					<script src='https://stackpath.bootstrapcdn.com/bootstrap/4.4.1/js/bootstrap.min.js' integrity='sha384-wfSDF2E50Y2D1uUdj0O3uMBJnjuUD4Ih7YwaYd1iqfktj0Uod8GCExl3Og8ifwB6' crossorigin='anonymous'></script>
@@ -39,10 +59,10 @@ static const char WEB_ROOT_PAGE_ALL[] PROGMEM = R"rawliteral(<html lang='%{Langu
 
 			
 static const char WEB_ROOT_PAGE_MEASUREMENTS_THP1[] PROGMEM = R"rawliteral(<h2>{TEXT_WEATHER}:</h2>
-					<h3>{TEXT_TEMPERATURE}: {Temperature} °C</h3>
-					<h3>{TEXT_HUMIDITY}: {Humidity} &#37;</h3>
-					<h3>{TEXT_PRESSURE}: {Pressure} hPa</h3>
-					<h3>{TEXT_DEWPOINT}: {Dewpoint} °C</h3><p>)rawliteral";
+					<h3>{TEXT_TEMPERATURE}: <span id='val-temp'>{Temperature}</span> °C</h3>
+					<h3>{TEXT_HUMIDITY}: <span id='val-humi'>{Humidity}</span> &#37;</h3>
+					<h3>{TEXT_PRESSURE}: <span id='val-press'>{Pressure}</span> hPa</h3>
+					<h3>{TEXT_DEWPOINT}: <span id='val-dew'>{Dewpoint}</span> °C</h3><p>)rawliteral";
 
 static const char WEB_ROOT_PAGE_MEASUREMENTS_THP2[] PROGMEM = R"rawliteral(
 							<br><br>
@@ -53,7 +73,7 @@ static const char WEB_ROOT_PAGE_MEASUREMENTS_THP2[] PROGMEM = R"rawliteral(
 							)rawliteral";
 					
 static const char WEB_ROOT_PAGE_MEASUREMENTS_AIR[] PROGMEM = R"rawliteral(<h2>{TEXT_AIRPOLLUTION}:</h2>
-					<h3>PM1: {averagePM1} µg/m³</h3>
+					<h3>PM1: <span id='val-pm1'>{averagePM1}</span> µg/m³</h3>
 					<h3>PM2.5: {colorAveragePM25} {averagePM25} µg/m³</h3>
 					<h3>PM10: {colorAveragePM10} {averagePM10} µg/m³</h3>)rawliteral";
 

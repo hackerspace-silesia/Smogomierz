@@ -105,10 +105,10 @@ static String handle_root_processor(const String& var)
             message.replace(F("{Humidity}"), String(int(currentHumidity)));
             message.replace(F("{Dewpoint}"), String(currentHumidity > 0 ? int(pow((currentHumidity) / 100.0, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112) : 0));
         } else {
-          message.replace(F("{TEXT_TEMPERATURE}: {Temperature} °C"), "");
-          message.replace(F("{TEXT_HUMIDITY}: {Humidity} &#37;"), "");
-          message.replace(F("{TEXT_PRESSURE}: {Pressure} hPa"), "");
-          message.replace(F("{TEXT_DEWPOINT}: {Dewpoint} °C"), "");
+          message.replace(F("{TEXT_TEMPERATURE}: <span id='val-temp'>{Temperature}</span> °C"), "");
+          message.replace(F("{TEXT_HUMIDITY}: <span id='val-humi'>{Humidity}</span> &#37;"), "");
+          message.replace(F("{TEXT_PRESSURE}: <span id='val-press'>{Pressure}</span> hPa"), "");
+          message.replace(F("{TEXT_DEWPOINT}: <span id='val-dew'>{Dewpoint}</span> °C"), "");
         }
       } else if (!strcmp(THP_MODEL, "HTU21")) {
         if (checkHTU21DStatus()) {
@@ -117,14 +117,14 @@ static String handle_root_processor(const String& var)
           message.replace(F("{TEXT_DEWPOINT}"), String(TEXT_DEWPOINT));
 
           message.replace(F("{Temperature}"), String(int(currentTemperature)));
-          message.replace(F("{TEXT_PRESSURE}: {Pressure} hPa"), "");
+          message.replace(F("{TEXT_PRESSURE}: <span id='val-press'>{Pressure}</span> hPa"), "");
           message.replace(F("{Humidity}"), String(int(currentHumidity)));
           message.replace(F("{Dewpoint}"), String(currentHumidity > 0 ? int(pow((currentHumidity) / 100.0, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112) : 0));
         } else {
-          message.replace(F("{TEXT_TEMPERATURE}: {Temperature} °C"), "");
-          message.replace(F("{TEXT_HUMIDITY}: {Humidity} &#37;"), "");
-          message.replace(F("{TEXT_PRESSURE}: {Pressure} hPa"), "");
-          message.replace(F("{TEXT_DEWPOINT}: {Dewpoint} °C"), "");
+          message.replace(F("{TEXT_TEMPERATURE}: <span id='val-temp'>{Temperature}</span> °C"), "");
+          message.replace(F("{TEXT_HUMIDITY}: <span id='val-humi'>{Humidity}</span> &#37;"), "");
+          message.replace(F("{TEXT_PRESSURE}: <span id='val-press'>{Pressure}</span> hPa"), "");
+          message.replace(F("{TEXT_DEWPOINT}: <span id='val-dew'>{Dewpoint}</span> °C"), "");
         }
       } else if (!strcmp(THP_MODEL, "DHT22")) {
         if (checkDHT22Status()) {
@@ -133,14 +133,14 @@ static String handle_root_processor(const String& var)
           message.replace(F("{TEXT_DEWPOINT}"), String(TEXT_DEWPOINT));
 
           message.replace(F("{Temperature}"), String(int(currentTemperature)));
-          message.replace(F("{TEXT_PRESSURE}: {Pressure} hPa"), "");
+          message.replace(F("{TEXT_PRESSURE}: <span id='val-press'>{Pressure}</span> hPa"), "");
           message.replace(F("{Humidity}"), String(int(currentHumidity)));
           message.replace(F("{Dewpoint}"), String(currentHumidity > 0 ? int(pow((currentHumidity) / 100.0, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112) : 0));
         } else {
-          message.replace(F("{TEXT_TEMPERATURE}: {Temperature} °C"), "");
-          message.replace(F("{TEXT_HUMIDITY}: {Humidity} &#37;"), "");
-          message.replace(F("{TEXT_PRESSURE}: {Pressure} hPa"), "");
-          message.replace(F("{TEXT_DEWPOINT}: {Dewpoint} °C"), "");
+          message.replace(F("{TEXT_TEMPERATURE}: <span id='val-temp'>{Temperature}</span> °C"), "");
+          message.replace(F("{TEXT_HUMIDITY}: <span id='val-humi'>{Humidity}</span> &#37;"), "");
+          message.replace(F("{TEXT_PRESSURE}: <span id='val-press'>{Pressure}</span> hPa"), "");
+          message.replace(F("{TEXT_DEWPOINT}: <span id='val-dew'>{Dewpoint}</span> °C"), "");
         }
       } else if (!strcmp(THP_MODEL, "BMP280")) {
         if (checkBmpStatus()) {
@@ -149,13 +149,13 @@ static String handle_root_processor(const String& var)
 
           message.replace(F("{Temperature}"), String(int(currentTemperature)));
           message.replace(F("{Pressure}"), String(int(currentPressure)));
-          message.replace(F("{TEXT_HUMIDITY}: {Humidity} &#37;"), "");
-          message.replace(F("{TEXT_DEWPOINT}: {Dewpoint} °C"), "");
+          message.replace(F("{TEXT_HUMIDITY}: <span id='val-humi'>{Humidity}</span> &#37;"), "");
+          message.replace(F("{TEXT_DEWPOINT}: <span id='val-dew'>{Dewpoint}</span> °C"), "");
         } else {
-          message.replace(F("{TEXT_TEMPERATURE}: {Temperature} °C"), "");
-          message.replace(F("{TEXT_HUMIDITY}: {Humidity} &#37;"), "");
-          message.replace(F("{TEXT_PRESSURE}: {Pressure} hPa"), "");
-          message.replace(F("{TEXT_DEWPOINT}: {Dewpoint} °C"), "");
+          message.replace(F("{TEXT_TEMPERATURE}: <span id='val-temp'>{Temperature}</span> °C"), "");
+          message.replace(F("{TEXT_HUMIDITY}: <span id='val-humi'>{Humidity}</span> &#37;"), "");
+          message.replace(F("{TEXT_PRESSURE}: <span id='val-press'>{Pressure}</span> hPa"), "");
+          message.replace(F("{TEXT_DEWPOINT}: <span id='val-dew'>{Dewpoint}</span> °C"), "");
         }
       } else if (!strcmp(THP_MODEL, "SHT1x")) {
         if (checkSHT1xStatus()) {
@@ -164,27 +164,27 @@ static String handle_root_processor(const String& var)
           message.replace(F("{TEXT_DEWPOINT}"), String(TEXT_DEWPOINT));
 
           message.replace(F("{Temperature}"), String(int(currentTemperature)));
-          message.replace(F("{TEXT_PRESSURE}: {Pressure} hPa"), "");
+          message.replace(F("{TEXT_PRESSURE}: <span id='val-press'>{Pressure}</span> hPa"), "");
           message.replace(F("{Humidity}"), String(int(currentHumidity)));
           message.replace(F("{Dewpoint}"), String(currentHumidity > 0 ? int(pow((currentHumidity) / 100.0, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112) : 0));
         } else {
-          message.replace(F("{TEXT_TEMPERATURE}: {Temperature} °C"), "");
-          message.replace(F("{TEXT_HUMIDITY}: {Humidity} &#37;"), "");
-          message.replace(F("{TEXT_PRESSURE}: {Pressure} hPa"), "");
-          message.replace(F("{TEXT_DEWPOINT}: {Dewpoint} °C"), "");
+          message.replace(F("{TEXT_TEMPERATURE}: <span id='val-temp'>{Temperature}</span> °C"), "");
+          message.replace(F("{TEXT_HUMIDITY}: <span id='val-humi'>{Humidity}</span> &#37;"), "");
+          message.replace(F("{TEXT_PRESSURE}: <span id='val-press'>{Pressure}</span> hPa"), "");
+          message.replace(F("{TEXT_DEWPOINT}: <span id='val-dew'>{Dewpoint}</span> °C"), "");
         }
       } else if (!strcmp(THP_MODEL, "DS18B20")) {
         if (checkDS18B20Status()) {
           message.replace(F("{TEXT_TEMPERATURE}"), String(TEXT_TEMPERATURE));
           message.replace(F("{Temperature}"), String(int(currentTemperature)));
-          message.replace(F("{TEXT_HUMIDITY}: {Humidity} &#37;"), "");
-          message.replace(F("{TEXT_PRESSURE}: {Pressure} hPa"), "");
-          message.replace(F("{TEXT_DEWPOINT}: {Dewpoint} °C"), "");
+          message.replace(F("{TEXT_HUMIDITY}: <span id='val-humi'>{Humidity}</span> &#37;"), "");
+          message.replace(F("{TEXT_PRESSURE}: <span id='val-press'>{Pressure}</span> hPa"), "");
+          message.replace(F("{TEXT_DEWPOINT}: <span id='val-dew'>{Dewpoint}</span> °C"), "");
         } else {
-          message.replace(F("{TEXT_TEMPERATURE}: {Temperature} °C"), "");
-          message.replace(F("{TEXT_HUMIDITY}: {Humidity} &#37;"), "");
-          message.replace(F("{TEXT_PRESSURE}: {Pressure} hPa"), "");
-          message.replace(F("{TEXT_DEWPOINT}: {Dewpoint} °C"), "");
+          message.replace(F("{TEXT_TEMPERATURE}: <span id='val-temp'>{Temperature}</span> °C"), "");
+          message.replace(F("{TEXT_HUMIDITY}: <span id='val-humi'>{Humidity}</span> &#37;"), "");
+          message.replace(F("{TEXT_PRESSURE}: <span id='val-press'>{Pressure}</span> hPa"), "");
+          message.replace(F("{TEXT_DEWPOINT}: <span id='val-dew'>{Dewpoint}</span> °C"), "");
         }
       }
 
@@ -199,39 +199,39 @@ static String handle_root_processor(const String& var)
       if (DISPLAY_PM1) {
         message.replace(F("{averagePM1}"), String(averagePM1));
       } else {
-        message.replace(F("PM1: {averagePM1} µg/m³"), "");
+        message.replace(F("PM1: <span id='val-pm1'>{averagePM1}</span> µg/m³"), "");
       }
 
       if (averagePM25 <= 10) {
-        message.replace(F("{colorAveragePM25}"), F("<font color='#61EEE4'>"));
+        message.replace(F("{colorAveragePM25}"), F("<span id='val-pm25' style='color:#61EEE4'>"));
       } else if (averagePM25 > 10 && averagePM25 <= 20) {
-        message.replace(F("{colorAveragePM25}"), F("<font color='#5BCAAA'>"));
+        message.replace(F("{colorAveragePM25}"), F("<span id='val-pm25' style='color:#5BCAAA'>"));
       } else if (averagePM25 > 20 && averagePM25 <= 25) {
-        message.replace(F("{colorAveragePM25}"), F("<font color='#EEE25D'>"));
+        message.replace(F("{colorAveragePM25}"), F("<span id='val-pm25' style='color:#EEE25D'>"));
       } else if (averagePM25 > 25 && averagePM25 <= 50) {
-        message.replace(F("{colorAveragePM25}"), F("<font color='#F95459'>"));
+        message.replace(F("{colorAveragePM25}"), F("<span id='val-pm25' style='color:#F95459'>"));
       } else if (averagePM25 > 50) {
-        message.replace(F("{colorAveragePM25}"), F("<font color='#920736'>"));
+        message.replace(F("{colorAveragePM25}"), F("<span id='val-pm25' style='color:#920736'>"));
       } else {
-        message.replace(F("{colorAveragePM25}"), F("<font>"));
+        message.replace(F("{colorAveragePM25}"), F("<span id='val-pm25'>"));
       }
 
-      message.replace(F("{averagePM25}"), String(averagePM25) + F("</font>"));
+      message.replace(F("{averagePM25}"), String(averagePM25) + F("</span>"));
 
       if (averagePM10 <= 20) {
-        message.replace(F("{colorAveragePM10}"), F("<font color='#61EEE4'>"));
+        message.replace(F("{colorAveragePM10}"), F("<span id='val-pm10' style='color:#61EEE4'>"));
       } else if (averagePM10 > 20 && averagePM10 <= 35) {
-        message.replace(F("{colorAveragePM10}"), F("<font color='#5BCAAA'>"));
+        message.replace(F("{colorAveragePM10}"), F("<span id='val-pm10' style='color:#5BCAAA'>"));
       } else if (averagePM10 > 35 && averagePM10 <= 50) {
-        message.replace(F("{colorAveragePM10}"), F("<font color='#EEE25D'>"));
+        message.replace(F("{colorAveragePM10}"), F("<span id='val-pm10' style='color:#EEE25D'>"));
       } else if (averagePM10 > 50 && averagePM10 <= 100) {
-        message.replace(F("{colorAveragePM10}"), F("<font color='#F95459'>"));
+        message.replace(F("{colorAveragePM10}"), F("<span id='val-pm10' style='color:#F95459'>"));
       } else if (averagePM10 > 100) {
-        message.replace(F("{colorAveragePM10}"), F("<font color='#920736'>"));
+        message.replace(F("{colorAveragePM10}"), F("<span id='val-pm10' style='color:#920736'>"));
       } else {
-        message.replace(F("{colorAveragePM10}"), F("<font>"));
+        message.replace(F("{colorAveragePM10}"), F("<span id='val-pm10'>"));
       }
-      message.replace(F("{averagePM10}"), String(averagePM10) + F("</font>"));
+      message.replace(F("{averagePM10}"), String(averagePM10) + F("</span>"));
     }
   } else {
     if (var == F("{WEB_ROOT_PAGE_MEASUREMENTS_AIR}")) {

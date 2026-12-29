@@ -108,16 +108,15 @@ void sendDataToAqiEco(float & currentTemperature, float & currentPressure, float
   }
 
   WiFiClient client;
+  client.setTimeout(3000);
 
   Serial.print(F("\nconnecting to "));
   Serial.println(AQI_ECO_HOST);
 
   if (!client.connect(AQI_ECO_HOST, 80)) {
     Serial.println(F("connection failed"));
-    delay(1000);
     return;
   }
-  delay(100);
 
   client.print(F("POST "));
   if (AQI_ECO_PATH[0] != '/') {
@@ -275,16 +274,15 @@ void sendDataToAqiEco(float & currentTemperature, float & currentPressure, float
   }
 
   WiFiClient client;
+  client.setTimeout(3000);
 
   Serial.print("\nconnecting to ");
   Serial.println(AQI_ECO_HOST);
 
   if (!client.connect(AQI_ECO_HOST, 80)) {
     Serial.println("connection failed");
-    delay(1000);
     return;
   }
-  delay(100);
 
   client.print("POST ");
   if (AQI_ECO_PATH[0] != '/') {

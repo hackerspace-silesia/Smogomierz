@@ -26,7 +26,7 @@ String receivedLuftdatenAPIJSON;
 // Luftdaten.info - https://luftdaten.info
 void sendDUSTLuftdatenJson(JsonObject& json) {
   WiFiClient client;
-  client.setTimeout(3000);
+  client.setTimeout(2000);
   Serial.print(F("\nconnecting to "));
   Serial.println(luftdatenAPIHOST);
 
@@ -76,7 +76,7 @@ void sendDUSTLuftdatenJson(JsonObject& json) {
 
 void sendTHPLuftdatenJson(JsonObject& json) {
   WiFiClient client;
-  client.setTimeout(3000);
+  client.setTimeout(2000);
   Serial.print(F("\nconnecting to "));
   Serial.println(luftdatenAPIHOST);
 
@@ -234,7 +234,7 @@ void sendTHPDatatoLuftdaten(float & currentTemperature, float & currentPressure,
 // Madavi.de - https://www.madavi.de/sensor/graph.php
 void sendDUSTMadavideJson(JsonObject& json) {
   WiFiClient client;
-  client.setTimeout(3000);
+  client.setTimeout(2000);
   Serial.print(F("\nconnecting to "));
   Serial.println(madavideAPIHOST);
 
@@ -285,7 +285,7 @@ void sendDUSTMadavideJson(JsonObject& json) {
 
 void sendTHPMadavideJson(JsonObject& json) {
   WiFiClient client;
-  client.setTimeout(3000);
+  client.setTimeout(2000);
   Serial.print(F("\nconnecting to "));
   Serial.println(madavideAPIHOST);
 
@@ -915,7 +915,13 @@ struct BufferedStreamReader {
 
   int read() {
     if (pos >= len) {
-      len = stream.readBytes(buf, sizeof(buf));
+      int avail = stream.available();
+      if (avail > 0) {
+        size_t want = (size_t)avail < sizeof(buf) ? (size_t)avail : sizeof(buf);
+        len = stream.readBytes(buf, want);
+      } else {
+        len = stream.readBytes(buf, 1);
+      }
       pos = 0;
       if (len == 0) {
         return -1;
@@ -967,10 +973,10 @@ bool getLuftdatenJSON(float targetLat, float targetLon) {
 
 #ifdef ARDUINO_ARCH_ESP8266
   WiFiClient client;
-  client.setTimeout(3000);
+  client.setTimeout(2000);
 #endif
   HTTPClient http;
-  http.setTimeout(3000);
+  http.setTimeout(2500);
   http.useHTTP10(true);
 #ifdef ARDUINO_ARCH_ESP8266
   if (!http.begin(client, url_string)) {

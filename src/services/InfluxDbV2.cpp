@@ -69,6 +69,8 @@ void InfluxdbV2::setToken(String token){
 
 void InfluxdbV2::begin() {
   // TODO: recreate HttpClient on db change?
+	_client.setTimeout(3000);
+	http.setTimeout(3000);
 	if (!strcmp(INFLUXDB_VERSION, "2")) {	
 		
 		http.begin(_client, _host, _port, "/api/v2/write?org=" + _org + "&bucket=" + _bucket);

@@ -372,6 +372,10 @@ unsigned long previous_LUFTDATEN_ID_RETRY_Millis = 0;
 static unsigned long REBOOT_interval = 24UL * 60UL * 60UL * 1000UL; // 24 hours
 unsigned long previous_REBOOT_Millis = 0;
 
+static unsigned long THP_CACHE_interval = 10UL * 1000UL; // 10 seconds
+unsigned long previous_THP_Millis = 0;
+static bool thpValid = false;
+
 // unsigned long time_now_temp = 0;
 
 #define MAX_PM_MEASUREMENTS 60
@@ -1327,6 +1331,11 @@ void setup() {
   yield();
   // TEMP/HUMI/PRESS Sensor setup - END
 
+  if (strcmp(THP_MODEL, "Non") != 0) {
+    takeTHPMeasurements();
+    previous_THP_Millis = millis();
+  }
+
   // get ESP id
   if (DEVICENAME_AUTO) {
 #ifdef ARDUINO_ARCH_ESP8266
@@ -1444,6 +1453,7 @@ void setup() {
 
   if (MQTT_ON) {
     mqttclient.setServer(MQTT_HOST, MQTT_PORT);
+    mqttclient.setSocketTimeout(2);
   }
 
   if (INFLUXDB_ON) {
@@ -1470,8 +1480,13 @@ void setup() {
   server.on("/homekit_reset", HTTP_GET, homekit_reset);
   server.on("/homekit_on", HTTP_GET, homekit_on);
   server.on("/homekit_off", HTTP_GET, homekit_off);
+  server.on("/favicon.ico", HTTP_GET, [](AsyncWebServerRequest *request) {
+    request->send(204);
+  });
   //server.on("/logout", HTTP_GET, logout);
-  server.onNotFound(handle_root);
+  server.onNotFound([](AsyncWebServerRequest *request) {
+    request->send(404, "text/plain", "Not found");
+  });
 #else
   //  WebServer config - Start
   WebServer.on("/", HTTP_GET,  handle_root);
@@ -1639,7 +1654,18 @@ void loop() {
     unsigned long nowWifi = millis();
     if (nowWifi - previous_WIFI_RECONNECT_Millis >= WIFI_RECONNECT_interval) {
       previous_WIFI_RECONNECT_Millis = nowWifi;
+      if (DEBUG) {
+        Serial.println(F("WiFi disconnected, reconnecting..."));
+      }
       WiFi.reconnect();
+    }
+  }
+
+  if (strcmp(THP_MODEL, "Non") != 0) {
+    unsigned long nowThp = millis();
+    if (nowThp - previous_THP_Millis >= THP_CACHE_interval) {
+      previous_THP_Millis = nowThp;
+      takeTHPMeasurements();
     }
   }
 
@@ -1884,7 +1910,7 @@ void loop() {
     previous_REBOOT_Millis = millis();
 
 #ifdef ARDUINO_ARCH_ESP8266
-    ESP.reset();
+    ESP.restart();
 #elif defined ARDUINO_ARCH_ESP32
     ESP.restart();
 #endif
@@ -2338,6 +2364,7 @@ String addSlash(String receivedString, bool frontSlash, bool backSlash) {
 void takeTHPMeasurements() {
   float currentTemperature_THP1 = 0, currentHumidity_THP1 = 0, currentPressure_THP1 = 0;
   float currentTemperature_THP2 = 0, currentHumidity_THP2 = 0, currentPressure_THP2 = 0;
+  bool thp1Valid = false;
 
   if (!strcmp(THP_MODEL, "BME280")) {
 
@@ -2345,6 +2372,7 @@ void takeTHPMeasurements() {
     BMESensor.refresh(FIRST_THP_SDA, FIRST_THP_SCL);
 #endif
     if (checkBmeStatus() == true) {
+      thp1Valid = true;
       if (DEBUG) {
 #ifdef ARDUINO_ARCH_ESP8266
         Serial.println(F("Measurements from BME280!\n"));
@@ -2373,6 +2401,7 @@ void takeTHPMeasurements() {
     }
   } else if (!strcmp(THP_MODEL, "HTU21")) {
     if (checkHTU21DStatus() == true) {
+      thp1Valid = true;
       if (DEBUG) {
 #ifdef ARDUINO_ARCH_ESP8266
         Serial.println(F("Measurements from HTU21!\n"));
@@ -2393,6 +2422,7 @@ void takeTHPMeasurements() {
     }
   } else if (!strcmp(THP_MODEL, "BMP280")) {
     if (checkBmpStatus() == true) {
+      thp1Valid = true;
       if (DEBUG) {
 #ifdef ARDUINO_ARCH_ESP8266
         Serial.println(F("Measurements from BMP280!\n"));
@@ -2413,6 +2443,7 @@ void takeTHPMeasurements() {
     }
   } else if (!strcmp(THP_MODEL, "DHT22")) {
     if (checkDHT22Status() == true) {
+      thp1Valid = true;
       if (DEBUG) {
 #ifdef ARDUINO_ARCH_ESP8266
         Serial.println(F("Measurements from DHT22!\n"));
@@ -2433,6 +2464,7 @@ void takeTHPMeasurements() {
     }
   } else if (!strcmp(THP_MODEL, "SHT1x")) {
     if (checkSHT1xStatus() == true) {
+      thp1Valid = true;
       if (DEBUG) {
 #ifdef ARDUINO_ARCH_ESP8266
         Serial.println(F("Measurements from SHT1x!\n"));
@@ -2453,6 +2485,7 @@ void takeTHPMeasurements() {
     }
   } else if (!strcmp(THP_MODEL, "DS18B20")) {
     if (checkDS18B20Status() == true) {
+      thp1Valid = true;
       if (DEBUG) {
 #ifdef ARDUINO_ARCH_ESP8266
         Serial.println(F("Measurements from DS18B20!\n"));
@@ -2611,6 +2644,7 @@ void takeTHPMeasurements() {
   currentTemperature = currentTemperature_THP1;
   currentHumidity = currentHumidity_THP1;
   currentPressure = currentPressure_THP1;
+  thpValid = thp1Valid && !isnan(currentTemperature) && !isnan(currentHumidity) && !isnan(currentPressure);
 
 #ifdef ARDUINO_ARCH_ESP32
   if (HOMEKIT_SUPPORT) {

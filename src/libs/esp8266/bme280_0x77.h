@@ -92,6 +92,9 @@ struct BME280 {
 private:
 
   bme280_calib_data _bme280_calib;
+  bool _initialized = false;
+  int _sda = -1;
+  int _scl = -1;
   
   //---------------Writes an 8 bit value over I2C
   void write8(byte reg, byte value) {
@@ -172,21 +175,34 @@ public:
   
   bool begin(int FIRST_THP_SDA, int FIRST_THP_SCL) {
 	Wire.begin(FIRST_THP_SDA, FIRST_THP_SCL);
+    _sda = FIRST_THP_SDA;
+    _scl = FIRST_THP_SCL;
 	
-    if (read8(BME280_REGISTER_CHIPID) != 0x60)
+    if (read8(BME280_REGISTER_CHIPID) != 0x60) {
+      _initialized = false;
       return false;
+    }
 
     readCoefficients();
     write8(BME280_REGISTER_CONTROLHUMID, 0x03); // Set before CONTROL (DS 5.4.3), hum: x4
     write8(BME280_REGISTER_CONTROL, 0x27); // temp: x1, press: x1, mode: normal
     write8(BME280_REGISTER_CONFIG, 0xA0); //standby: 1000ms (default: 0.5ms, 0x20: 62.5ms, 0x40: 125ms)
+    _initialized = true;
     return true;  
   };
   
   void refresh(int FIRST_THP_SDA, int FIRST_THP_SCL) {
     //------------------temperature
     //int32_t var1, var2;
-    if (!begin(FIRST_THP_SDA, FIRST_THP_SCL)) {
+    if (!_initialized || _sda != FIRST_THP_SDA || _scl != FIRST_THP_SCL) {
+      if (!begin(FIRST_THP_SDA, FIRST_THP_SCL)) {
+        temperature = 0;
+        pressure = 0;
+        humidity = 0;
+        return;
+      }
+    } else if (read8(BME280_REGISTER_CHIPID) != 0x60) {
+      _initialized = false;
       temperature = 0;
       pressure = 0;
       humidity = 0;

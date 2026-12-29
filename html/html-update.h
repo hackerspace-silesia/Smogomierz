@@ -53,4 +53,4 @@ static const char WEB_UPDATE_INFO_WARNING[] = R"rawliteral(<center><h2><b>%{TEXT
 
 static const char WEB_UPDATE_BUTTON_FWUPDATE[] = R"rawliteral(<a href='/fwupdate' class='btn btn-outline-primary btn-sm' role='button'>%{TEXT_FWUPDATEBUTTON}%</a>)rawliteral";
 
-static const char WEB_UPDATE_BUTTON_AUTOUPDATEON[] = R"rawliteral(<a href='/autoupdateon' class='btn btn-outline-primary btn-sm' role='button'>%{TEXT_AUTOUPDATEONBUTTON}%</a>)rawliteral";
+static const char WEB_UPDATE_BUTTON_AUTOUPDATEON[] = R"rawliteral(<a href='/autoupdate_on' class='btn btn-outline-primary btn-sm' role='button'>%{TEXT_AUTOUPDATEONBUTTON}%</a>)rawliteral";

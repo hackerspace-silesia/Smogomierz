@@ -26,6 +26,7 @@ static const char WEB_ROOT_PAGE_ALL[] PROGMEM = R"rawliteral(<html lang='%{Langu
 						%{WEB_UPDATE_INFO_WARNING}%
 						%{ROOT_PAGE_THP1}%
 						%{WEB_ROOT_PAGE_MEASUREMENTS_AIR}%
+						<p id='last-update' style='margin-top:0.75rem;color:#999;font-size:0.95rem;'></p>
 						%{WEB_ROOT_PAGE_LUFTDATEN_GRAPH}%
 			<br><hr><center><a href='https://smogly.org/' target='_blank' rel='noopener noreferrer'>Smogly</a> &#9830; <a href='https://hs-silesia.pl' target='_blank' rel='noopener noreferrer'>Hackerspace Silesia</a> &#9830;
 											<script type='text/javascript'>
@@ -34,11 +35,26 @@ static const char WEB_ROOT_PAGE_ALL[] PROGMEM = R"rawliteral(<html lang='%{Langu
 											</center></div></main>
 					<script type='text/javascript'>
 					(function(){
+					  var inFlight=false;
+					  function pad(n){return n<10?'0'+n:n;}
+					  function setTime(){
+					    var el=document.getElementById('last-update');
+					    if(!el)return;
+					    var now=new Date();
+					    var lbl=(document.documentElement.lang||'').toLowerCase().indexOf('en')===0?'Last update: ':'Ostatnia aktualizacja: ';
+					    el.textContent=lbl+pad(now.getDate())+'.'+pad(now.getMonth()+1)+'.'+now.getFullYear()+' '+pad(now.getHours())+':'+pad(now.getMinutes());
+					  }
 					  function setVal(id,v,c){var e=document.getElementById(id);if(!e||v===undefined||v===null||isNaN(v))return;e.textContent=Math.round(v);if(c)e.style.color=c;}
 					  function pm25Col(v){return v<=10?'#61EEE4':v<=20?'#5BCAAA':v<=25?'#EEE25D':v<=50?'#F95459':'#920736';}
 					  function pm10Col(v){return v<=20?'#61EEE4':v<=35?'#5BCAAA':v<=50?'#EEE25D':v<=100?'#F95459':'#920736';}
 					  function refresh(){
-					    fetch('/api',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){
+					    if(inFlight)return;
+					    inFlight=true;
+					    var ctrl=window.AbortController?new AbortController():null;
+					    var timer=ctrl?setTimeout(function(){ctrl.abort();},8000):null;
+					    var opts={cache:'no-store'};
+					    if(ctrl)opts.signal=ctrl.signal;
+					    fetch('/api',opts).then(function(r){return r.ok?r.json():null;}).then(function(d){
 					      if(!d)return;
 					      setVal('val-temp',d.temperature);
 					      setVal('val-humi',d.humidity);
@@ -47,8 +63,10 @@ static const char WEB_ROOT_PAGE_ALL[] PROGMEM = R"rawliteral(<html lang='%{Langu
 					      setVal('val-pm1',d.pm1);
 					      if(typeof d.pm25==='number')setVal('val-pm25',d.pm25,pm25Col(d.pm25));
 					      if(typeof d.pm10==='number')setVal('val-pm10',d.pm10,pm10Col(d.pm10));
-					    }).catch(function(){});
+					      setTime();
+					    }).catch(function(){}).then(function(){if(timer)clearTimeout(timer);inFlight=false;});
 					  }
+					  setTime();
 					  setInterval(refresh,60000);
 					})();
 					</script>

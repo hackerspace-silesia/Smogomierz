@@ -89,12 +89,11 @@ static String handle_root_processor(const String& var)
     }
   } else {
     if (var == F("{ROOT_PAGE_THP1}")) {
-      takeTHPMeasurements();
       message += String(WEB_ROOT_PAGE_MEASUREMENTS_THP1);
       message.replace(F("{TEXT_WEATHER}"), String(TEXT_WEATHER));
 
       if (!strcmp(THP_MODEL, "BME280")) {
-        if (checkBmeStatus()) {
+        if (thpValid) {
             message.replace(F("{TEXT_TEMPERATURE}"), String(TEXT_TEMPERATURE));
             message.replace(F("{TEXT_HUMIDITY}"), String(TEXT_HUMIDITY));
             message.replace(F("{TEXT_PRESSURE}"), String(TEXT_PRESSURE));
@@ -111,7 +110,7 @@ static String handle_root_processor(const String& var)
           message.replace(F("{TEXT_DEWPOINT}: <span id='val-dew'>{Dewpoint}</span> °C"), "");
         }
       } else if (!strcmp(THP_MODEL, "HTU21")) {
-        if (checkHTU21DStatus()) {
+        if (thpValid) {
           message.replace(F("{TEXT_TEMPERATURE}"), String(TEXT_TEMPERATURE));
           message.replace(F("{TEXT_HUMIDITY}"), String(TEXT_HUMIDITY));
           message.replace(F("{TEXT_DEWPOINT}"), String(TEXT_DEWPOINT));
@@ -127,7 +126,7 @@ static String handle_root_processor(const String& var)
           message.replace(F("{TEXT_DEWPOINT}: <span id='val-dew'>{Dewpoint}</span> °C"), "");
         }
       } else if (!strcmp(THP_MODEL, "DHT22")) {
-        if (checkDHT22Status()) {
+        if (thpValid) {
           message.replace(F("{TEXT_TEMPERATURE}"), String(TEXT_TEMPERATURE));
           message.replace(F("{TEXT_HUMIDITY}"), String(TEXT_HUMIDITY));
           message.replace(F("{TEXT_DEWPOINT}"), String(TEXT_DEWPOINT));
@@ -143,7 +142,7 @@ static String handle_root_processor(const String& var)
           message.replace(F("{TEXT_DEWPOINT}: <span id='val-dew'>{Dewpoint}</span> °C"), "");
         }
       } else if (!strcmp(THP_MODEL, "BMP280")) {
-        if (checkBmpStatus()) {
+        if (thpValid) {
           message.replace(F("{TEXT_TEMPERATURE}"), String(TEXT_TEMPERATURE));
           message.replace(F("{TEXT_PRESSURE}"), String(TEXT_PRESSURE));
 
@@ -158,7 +157,7 @@ static String handle_root_processor(const String& var)
           message.replace(F("{TEXT_DEWPOINT}: <span id='val-dew'>{Dewpoint}</span> °C"), "");
         }
       } else if (!strcmp(THP_MODEL, "SHT1x")) {
-        if (checkSHT1xStatus()) {
+        if (thpValid) {
           message.replace(F("{TEXT_TEMPERATURE}"), String(TEXT_TEMPERATURE));
           message.replace(F("{TEXT_HUMIDITY}"), String(TEXT_HUMIDITY));
           message.replace(F("{TEXT_DEWPOINT}"), String(TEXT_DEWPOINT));
@@ -174,7 +173,7 @@ static String handle_root_processor(const String& var)
           message.replace(F("{TEXT_DEWPOINT}: <span id='val-dew'>{Dewpoint}</span> °C"), "");
         }
       } else if (!strcmp(THP_MODEL, "DS18B20")) {
-        if (checkDS18B20Status()) {
+        if (thpValid) {
           message.replace(F("{TEXT_TEMPERATURE}"), String(TEXT_TEMPERATURE));
           message.replace(F("{Temperature}"), String(int(currentTemperature)));
           message.replace(F("{TEXT_HUMIDITY}: <span id='val-humi'>{Humidity}</span> &#37;"), "");
@@ -1968,9 +1967,8 @@ static void handle_adv_mqtt_config(AsyncWebServerRequest *request) {
   }
 
   if (strcmp(THP_MODEL, "Non")) {
-    takeTHPMeasurements();
     if (!strcmp(THP_MODEL, "BME280")) {
-      if (checkBmeStatus() == true) {
+      if (thpValid) {
         message.replace(F("{MQTT_TEMP}"), String(int(currentTemperature)));
         message.replace(F("{MQTT_TOPIC_TEMP}"), _addMQTTTextInput("MQTT_TOPIC_TEMP", MQTT_TOPIC_TEMP));
 
@@ -2000,7 +1998,7 @@ static void handle_adv_mqtt_config(AsyncWebServerRequest *request) {
     }
 
     if (!strcmp(THP_MODEL, "BMP280")) {
-      if (checkBmpStatus() == true) {
+      if (thpValid) {
         message.replace(F("{MQTT_TEMP}"), String(int(currentTemperature)));
         message.replace(F("{MQTT_TOPIC_TEMP}"), _addMQTTTextInput("MQTT_TOPIC_TEMP", MQTT_TOPIC_TEMP));
 
@@ -2033,7 +2031,7 @@ static void handle_adv_mqtt_config(AsyncWebServerRequest *request) {
     }
 
     if (!strcmp(THP_MODEL, "HTU21")) {
-      if (checkHTU21DStatus() == true) {
+      if (thpValid) {
         message.replace(F("{MQTT_TEMP}"), String(int(currentTemperature)));
         message.replace(F("{MQTT_TOPIC_TEMP}"), _addMQTTTextInput("MQTT_TOPIC_TEMP", MQTT_TOPIC_TEMP));
 
@@ -2066,7 +2064,7 @@ static void handle_adv_mqtt_config(AsyncWebServerRequest *request) {
     }
 
     if (!strcmp(THP_MODEL, "DHT22")) {
-      if (checkDHT22Status() == true) {
+      if (thpValid) {
         message.replace(F("{MQTT_TEMP}"), String(int(currentTemperature)));
         message.replace(F("{MQTT_TOPIC_TEMP}"), _addMQTTTextInput("MQTT_TOPIC_TEMP", MQTT_TOPIC_TEMP));
 
@@ -2099,7 +2097,7 @@ static void handle_adv_mqtt_config(AsyncWebServerRequest *request) {
     }
 
     if (!strcmp(THP_MODEL, "SHT1x")) {
-      if (checkDHT22Status() == true) {
+      if (thpValid) {
         message.replace(F("{MQTT_TEMP}"), String(int(currentTemperature)));
         message.replace(F("{MQTT_TOPIC_TEMP}"), _addMQTTTextInput("MQTT_TOPIC_TEMP", MQTT_TOPIC_TEMP));
 
@@ -2131,7 +2129,7 @@ static void handle_adv_mqtt_config(AsyncWebServerRequest *request) {
       }
     }
     if (!strcmp(THP_MODEL, "DS18B20")) {
-      if (checkDS18B20Status()) {
+      if (thpValid) {
 
         message.replace(F("{MQTT_TEMP}"), String(int(currentTemperature)));
         message.replace(F("{MQTT_TOPIC_TEMP}"), _addMQTTTextInput("MQTT_TOPIC_TEMP", MQTT_TOPIC_TEMP));
@@ -3060,46 +3058,33 @@ static void handle_api(AsyncWebServerRequest *request) {
     }
     json[F("pm10")] = averagePM10;
   }
-  if (strcmp(THP_MODEL, "Non")) {
-    takeTHPMeasurements();
-  }
-  if (!strcmp(THP_MODEL, "BME280")) {
-    if (checkBmeStatus()) {
+  if (strcmp(THP_MODEL, "Non") && thpValid) {
+    if (!strcmp(THP_MODEL, "BME280")) {
       json[F("temperature")] = float(currentTemperature);
       json[F("pressure")] = int(currentPressure);
       json[F("humidity")] = int(currentHumidity);
       json[F("dewpoint")] = float(currentHumidity > 0 ? (pow((currentHumidity) / 100.0, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112) : 0.0);
     }
-  }
-  if (!strcmp(THP_MODEL, "BMP280")) {
-    if (checkBmpStatus()) {
+    if (!strcmp(THP_MODEL, "BMP280")) {
       json[F("temperature")] = float(currentTemperature);
       json[F("pressure")] = int(currentPressure);
     }
-  }
-  if (!strcmp(THP_MODEL, "HTU21")) {
-    if (checkHTU21DStatus()) {
+    if (!strcmp(THP_MODEL, "HTU21")) {
       json[F("temperature")] = float(currentTemperature);
       json[F("humidity")] = int(currentHumidity);
       json[F("dewpoint")] = float(currentHumidity > 0 ? (pow((currentHumidity) / 100.0, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112) : 0.0);
     }
-  }
-  if (!strcmp(THP_MODEL, "DHT22")) {
-    if (checkDHT22Status()) {
+    if (!strcmp(THP_MODEL, "DHT22")) {
       json[F("temperature")] = float(currentTemperature);
       json[F("humidity")] = int(currentHumidity);
       json[F("dewpoint")] = float(currentHumidity > 0 ? (pow((currentHumidity) / 100.0, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112) : 0.0);
     }
-  }
-  if (!strcmp(THP_MODEL, "SHT1x")) {
-    if (checkSHT1xStatus()) {
+    if (!strcmp(THP_MODEL, "SHT1x")) {
       json[F("temperature")] = float(currentTemperature);
       json[F("humidity")] = int(currentHumidity);
       json[F("dewpoint")] = float(currentHumidity > 0 ? (pow((currentHumidity) / 100.0, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112) : 0.0);
     }
-  }
-  if (!strcmp(THP_MODEL, "DS18B20")) {
-    if (checkDS18B20Status()) {
+    if (!strcmp(THP_MODEL, "DS18B20")) {
       json[F("temperature")] = float(currentTemperature);
     }
   }

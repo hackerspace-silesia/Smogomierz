@@ -108,7 +108,7 @@ static const char WEB_PAGE_FOOTER[] PROGMEM = R"rawliteral(<br><hr><center><a hr
 
 	const char WEB_CONFIG_PAGE_MQTT_TEXTIMPUT[] PROGMEM = "<input type='text' maxlength='120' size='32' name='{key}' value='{value}'>{postfix}";
 
-	const char WEB_CONFIG_PAGE_PASSWDINPUT[] = "<input type='password' maxlength='255' size='20' name='{key}' value='{value}'> {postfix}<br />";
+	const char WEB_CONFIG_PAGE_PASSWDINPUT[] = "<input type='password' maxlength='255' size='20' name='{key}' value='{value}' placeholder='{placeholder}' autocomplete='new-password'> {postfix}<br />";
 
 	const char WEB_CONFIG_PAGE_INTINPUT[] PROGMEM = "<input type='number' step='1' maxlength='255' name='{key}' value='{value}'> {postfix}<br />";
 
@@ -286,7 +286,7 @@ const char WEB_CONFIG_SERVICES_PAGE_TOP[] PROGMEM = R"rawliteral(<form method='P
 		<br><br>
 		<b>{TEXT_MQTT_IP_IN_TOPIC}: </b>{MQTT_IP_IN_TOPIC}
 		<b>{TEXT_MQTT_DEVICENAME_IN_TOPIC}: </b>{MQTT_DEVICENAME_IN_TOPIC}
-		<b>{TEXT_MQTT_SLASH_AT_THE_BEGINNING}: </b>{MQTT_SLASH_AT_THE_BEGINNING}
+		<b>{TEXT_MQTT_SLASH_BEGIN}: </b>{MQTT_SLASH_AT_THE_BEGINNING}
 		<b>{TEXT_MQTT_SLASH_AT_THE_END}: </b>{MQTT_SLASH_AT_THE_END}
 		<br>
 		<b>{TEXT_TEMP_TOPIC}: </b>/{MQTT_IP}{MQTT_DEVICENAME}{MQTT_TOPIC_TEMP}/{MQTT_TEMP}<br />

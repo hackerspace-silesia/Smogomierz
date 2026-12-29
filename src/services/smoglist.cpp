@@ -15,7 +15,7 @@ const uint16_t SmoglistPort = 8090;
 void sendSmoglistJson(JsonObject& json) {
     if(WiFi.status()== WL_CONNECTED){   //Check WiFi connection status
     WiFiClient client;
-	client.setTimeout(12000);
+	client.setTimeout(3000);
     Serial.print(F("\nconnecting to "));
     Serial.println(SmoglistServerName);
 
@@ -25,7 +25,6 @@ void sendSmoglistJson(JsonObject& json) {
         //delay(3000);
         return;
     }
-    delay(100); 
 
     client.println(F("POST /postjson HTTP/1.1"));
     client.println(F("Content-Type: application/json"));
@@ -38,7 +37,7 @@ void sendSmoglistJson(JsonObject& json) {
 	}
 		unsigned long timeout = millis();
 		while (client.available() == 0) {
-			if (millis() - timeout > 5000) {
+			if (millis() - timeout > 3000) {
 	            Serial.println(F("\n\t>>> Client Timeout!\n"));
 	            client.stop();
 	            return;
@@ -173,7 +172,7 @@ void sendSmoglistJson(JsonObject& json) {
 	}
 		unsigned long timeout = millis();
 		while (client.available() == 0) {
-			if (millis() - timeout > 5000) {
+			if (millis() - timeout > 3000) {
 	            Serial.println("\n\t>>> Client Timeout!\n");
 	            client.stop();
 	            return;

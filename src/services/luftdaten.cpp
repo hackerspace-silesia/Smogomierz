@@ -26,15 +26,14 @@ String receivedLuftdatenAPIJSON;
 // Luftdaten.info - https://luftdaten.info
 void sendDUSTLuftdatenJson(JsonObject& json) {
   WiFiClient client;
+  client.setTimeout(2000);
   Serial.print(F("\nconnecting to "));
   Serial.println(luftdatenAPIHOST);
 
   if (!client.connect(luftdatenAPIHOST, luftdatenAPIPort)) {
     Serial.println(F("connection failed"));
-    delay(1000);
     return;
   }
-  delay(100);
   client.println(F("POST ") + String(luftdatenAPIURL) + F(" HTTP/1.1"));
   client.println(F("Host: ") + String(luftdatenAPIHOST));
   client.println(F("Content-Type: application/json"));
@@ -77,15 +76,14 @@ void sendDUSTLuftdatenJson(JsonObject& json) {
 
 void sendTHPLuftdatenJson(JsonObject& json) {
   WiFiClient client;
+  client.setTimeout(2000);
   Serial.print(F("\nconnecting to "));
   Serial.println(luftdatenAPIHOST);
 
   if (!client.connect(luftdatenAPIHOST, luftdatenAPIPort)) {
     Serial.println(F("connection failed"));
-    delay(1000);
     return;
   }
-  delay(100);
   client.println(F("POST ") + String(luftdatenAPIURL) + F(" HTTP/1.1"));
   client.println(F("Host: ") + String(luftdatenAPIHOST));
   client.println(F("Content-Type: application/json"));
@@ -236,15 +234,14 @@ void sendTHPDatatoLuftdaten(float & currentTemperature, float & currentPressure,
 // Madavi.de - https://www.madavi.de/sensor/graph.php
 void sendDUSTMadavideJson(JsonObject& json) {
   WiFiClient client;
+  client.setTimeout(2000);
   Serial.print(F("\nconnecting to "));
   Serial.println(madavideAPIHOST);
 
   if (!client.connect(madavideAPIHOST, madavideAPIPort)) {
     Serial.println(F("connection failed"));
-    delay(1000);
     return;
   }
-  delay(100);
   client.println(F("POST ") + String(madavideAPIURL) + F(" HTTP/1.1"));
   client.println(F("Host: ") + String(madavideAPIHOST));
   client.println(F("Content-Type: application/json"));
@@ -288,15 +285,14 @@ void sendDUSTMadavideJson(JsonObject& json) {
 
 void sendTHPMadavideJson(JsonObject& json) {
   WiFiClient client;
+  client.setTimeout(2000);
   Serial.print(F("\nconnecting to "));
   Serial.println(madavideAPIHOST);
 
   if (!client.connect(madavideAPIHOST, madavideAPIPort)) {
     Serial.println(F("connection failed"));
-    delay(1000);
     return;
   }
-  delay(100);
   client.println(F("POST ") + String(madavideAPIURL) + F(" HTTP/1.1"));
   client.println(F("Host: ") + String(madavideAPIHOST));
   client.println(F("Content-Type: application/json"));
@@ -878,91 +874,197 @@ void sendTHPDatatoMadavide(float & currentTemperature, float & currentPressure, 
 }
 #endif
 
-bool getLuftdatenJSON(float LATITUDE, float LONGITUDE) {
-	String url_string = ("http://data.sensor.community/airrohr/v1/filter/box=" + String(LATITUDE, 6) + "00000," + String(LONGITUDE, 6) + "00000," + String(LATITUDE, 6) + "00000," + String(LONGITUDE, 6) + "00000");
-		
-    // Check WiFi Status
-    if (WiFi.status() == WL_CONNECTED) {
-      if (DEBUG) {
-		  // Serial.print("\nWaiting for " + String(url_string));
-		  Serial.print("\nWaiting for Luftdaten API data");
-      }
-#ifdef ARDUINO_ARCH_ESP8266
-	  WiFiClient client;
+static bool matchesDustSensorType(const String &sensorType) {
+#if defined(DUSTSENSOR_PMS5003_7003_BME280_0x76) || defined(DUSTSENSOR_PMS5003_7003_BME280_0x77)
+  return sensorType == "PMS7003" || sensorType == "PMS5003" || sensorType == "PMS1003" || sensorType == "PMS3003";
+#elif defined DUSTSENSOR_SDS011_21
+  return sensorType == "SDS011" || sensorType == "SDS021";
+#elif defined DUSTSENSOR_HPMA115S0
+  return sensorType == "HPM" || sensorType == "HPMA115S0";
+#elif defined DUSTSENSOR_SPS30
+  return sensorType == "SPS30";
+#else
+  return sensorType == "PMS7003" || sensorType == "PMS5003";
 #endif
-      HTTPClient http;  // Object of class HTTPClient
-      http.setTimeout(12000);
-#ifdef ARDUINO_ARCH_ESP8266
-      http.begin(client, url_string);
-#elif defined ARDUINO_ARCH_ESP32
-      http.begin(url_string);
-#endif
-      int httpCode = http.GET();
-      if (httpCode != 200) {
-        http.end();
-        Serial.println("\nReceived httpCode: " + String(httpCode)); // WiFi - on, internet - off = -1 // // WiFi - on, internet - on, server - off = ???
-        return false;
-      }
-      if (httpCode < 0) {
-        http.end();
-        Serial.println("\n\tConnection failed!\n");
-        return false;
-      }
-      if (httpCode > 0) {
-        receivedLuftdatenAPIJSON = http.getString();
-        // Serial.println(receivedLuftdatenAPIJSON);
-      }
-      http.end();
-      return true;
-    } else {
-    return false;
-  }
 }
 
-void parsingLuftdatenAPIJSON() {
-  DynamicJsonDocument doc(1536);
-  deserializeJson(doc, receivedLuftdatenAPIJSON);
-  JsonArray json = doc.as<JsonArray>();
+static bool matchesThpSensorType(const String &sensorType) {
+  if (!strcmp(THP_MODEL, "BME280")) {
+    return sensorType == "BME280";
+  } else if (!strcmp(THP_MODEL, "BMP280")) {
+    return sensorType == "BMP280" || sensorType == "BMP180";
+  } else if (!strcmp(THP_MODEL, "HTU21")) {
+    return sensorType == "HTU21D" || sensorType == "HTU21";
+  } else if (!strcmp(THP_MODEL, "DHT22")) {
+    return sensorType == "DHT22";
+  } else if (!strcmp(THP_MODEL, "SHT1x")) {
+    return sensorType == "SHT10" || sensorType == "SHT11" || sensorType == "SHT15" || sensorType == "SHT1x";
+  } else if (!strcmp(THP_MODEL, "DS18B20")) {
+    return sensorType == "DS18B20";
+  }
+  return false;
+}
 
-if (DEBUG) {
-    // serializeJsonPretty(json, Serial);
-	// Serial.println("\n");
-	    }
-//Serial.println("json.size(): " + String(json.size())); 
-		
-#ifdef DUSTSENSOR_HPMA115S0
-String temp_DUSTMODEL_Luftdaten = "HPM";
-#elif defined DUSTSENSOR_SPS30
-String temp_DUSTMODEL_Luftdaten = "SPS30";
-#else // If no dust sensor has been defined - use DUSTSENSOR_PMS5003_7003_BME280_0x76
-String temp_DUSTMODEL_Luftdaten = "PMS7003";
-#endif
+struct BufferedStreamReader {
+  Stream &stream;
+  uint8_t buf[128];
+  size_t pos = 0;
+  size_t len = 0;
 
- for (int i = 0; i < json.size(); i++) {	
- 	if (String(json[i]["sensor"]["id"].as<String>()) != "null") {
-#ifdef DUSTSENSOR_PMS5003_7003_BME280_0x76 || DUSTSENSOR_PMS5003_7003_BME280_0x77
-		if (String(json[i]["sensor"]["sensor_type"]["name"].as<String>()) == "PMS7003" or String(json[i]["sensor"]["sensor_type"]["name"].as<String>()) == "PMS5003") {
-#elif defined DUSTSENSOR_SDS011_21
-			if (String(json[i]["sensor"]["sensor_type"]["name"].as<String>()) == "SDS021" or String(json[i]["sensor"]["sensor_type"]["name"].as<String>()) == "SDS011") {
-#else
-			if (String(json[i]["sensor"]["sensor_type"]["name"].as<String>()) == String(temp_DUSTMODEL_Luftdaten)) {
-#endif
- 			// Serial.println("json[" + String(i) + "][\"sensor\"][\"id\"]: " + String(json[i]["sensor"]["id"].as<String>()));				
- 			LUFTDATEN_APIID = int(json[i]["sensor"]["id"].as<int>()); 
- 		}
- 	}
- }
+  explicit BufferedStreamReader(Stream &s) : stream(s) {}
+
+  int read() {
+    if (pos >= len) {
+      int avail = stream.available();
+      if (avail > 0) {
+        size_t want = (size_t)avail < sizeof(buf) ? (size_t)avail : sizeof(buf);
+        len = stream.readBytes(buf, want);
+      } else {
+        len = stream.readBytes(buf, 1);
+      }
+      pos = 0;
+      if (len == 0) {
+        return -1;
+      }
+    }
+    return buf[pos++];
+  }
+
+  size_t readBytes(char *buffer, size_t length) {
+    size_t total = 0;
+    while (total < length) {
+      if (pos < len) {
+        size_t avail = len - pos;
+        size_t toCopy = (length - total < avail) ? (length - total) : avail;
+        memcpy(buffer + total, buf + pos, toCopy);
+        pos += toCopy;
+        total += toCopy;
+      } else if (length - total >= sizeof(buf)) {
+        size_t n = stream.readBytes(buffer + total, length - total);
+        total += n;
+        if (n == 0) break;
+      } else {
+        int c = read();
+        if (c < 0) break;
+        buffer[total++] = (char)c;
+      }
+    }
+    return total;
+  }
+};
+
+bool getLuftdatenJSON(float targetLat, float targetLon) {
+  if (WiFi.status() != WL_CONNECTED) {
+    return false;
+  }
+
+  // Sensor.Community rounds public coordinates to 3 decimals (~110m);
+  // query a small +-0.002 deg box (~200m) and pick the closest matching sensor.
+  const float delta = 0.002f;
+  String url_string = "http://data.sensor.community/airrohr/v1/filter/box=" +
+                      String(targetLat - delta, 4) + "," +
+                      String(targetLon - delta, 4) + "," +
+                      String(targetLat + delta, 4) + "," +
+                      String(targetLon + delta, 4);
 
   if (DEBUG) {
-    // Output to serial monitor
-    Serial.print("LUFTDATEN_APIID: ");
+    Serial.println(F("\nWaiting for Sensor.Community API data: ") + url_string);
+  }
+
+#ifdef ARDUINO_ARCH_ESP8266
+  WiFiClient client;
+  client.setTimeout(2000);
+#endif
+  HTTPClient http;
+  http.setTimeout(2500);
+  http.useHTTP10(true);
+#ifdef ARDUINO_ARCH_ESP8266
+  if (!http.begin(client, url_string)) {
+    return false;
+  }
+#elif defined ARDUINO_ARCH_ESP32
+  if (!http.begin(url_string)) {
+    return false;
+  }
+#endif
+
+  int httpCode = http.GET();
+  if (httpCode != 200) {
+    http.end();
+    if (DEBUG) {
+      Serial.println("\nReceived httpCode: " + String(httpCode));
+    }
+    return false;
+  }
+
+  StaticJsonDocument<192> filter;
+  filter[0]["sensor"]["id"] = true;
+  filter[0]["sensor"]["sensor_type"]["name"] = true;
+  filter[0]["location"]["latitude"] = true;
+  filter[0]["location"]["longitude"] = true;
+
+  BufferedStreamReader reader(http.getStream());
+  DynamicJsonDocument doc(2048);
+  DeserializationError err = deserializeJson(doc, reader, DeserializationOption::Filter(filter));
+  http.end();
+
+  if (err) {
+    if (DEBUG) {
+      Serial.print(F("Luftdaten JSON parse error: "));
+      Serial.println(err.c_str());
+    }
+    return false;
+  }
+
+  JsonArray json = doc.as<JsonArray>();
+  bool findDust = (LUFTDATEN_APIID == 0 && strcmp(DUST_MODEL, "Non") != 0);
+  bool findThp = (LUFTDATEN_THP_APIID == 0 && strcmp(THP_MODEL, "Non") != 0);
+
+  float bestDustDist = 1e9f;
+  float bestThpDist = 1e9f;
+  int foundDustId = 0;
+  int foundThpId = 0;
+
+  for (size_t i = 0; i < json.size(); i++) {
+    int sensorId = json[i]["sensor"]["id"] | 0;
+    if (sensorId <= 0) {
+      continue;
+    }
+    String sensorType = json[i]["sensor"]["sensor_type"]["name"] | "";
+    float sLat = atof(json[i]["location"]["latitude"] | "0");
+    float sLon = atof(json[i]["location"]["longitude"] | "0");
+    float dLat = sLat - targetLat;
+    float dLon = sLon - targetLon;
+    float distSq = dLat * dLat + dLon * dLon;
+
+    if (findDust && matchesDustSensorType(sensorType) && distSq < bestDustDist) {
+      bestDustDist = distSq;
+      foundDustId = sensorId;
+    }
+    if (findThp && matchesThpSensorType(sensorType) && distSq < bestThpDist) {
+      bestThpDist = distSq;
+      foundThpId = sensorId;
+    }
+  }
+
+  if (findDust && foundDustId > 0) {
+    LUFTDATEN_APIID = foundDustId;
+  }
+  if (findThp && foundThpId > 0) {
+    LUFTDATEN_THP_APIID = foundThpId;
+  }
+
+  if (DEBUG) {
+    Serial.print(F("LUFTDATEN_APIID (PM): "));
     Serial.println(LUFTDATEN_APIID);
-    Serial.print("\n");
- }
+    Serial.print(F("LUFTDATEN_THP_APIID (THP): "));
+    Serial.println(LUFTDATEN_THP_APIID);
+  }
+  return true;
 }
 
 void sendDataToLuftdaten(float & currentTemperature, float & currentPressure, float & currentHumidity, unsigned short & averagePM1, unsigned short & averagePM25, unsigned short & averagePM4, unsigned short & averagePM10) {
-  if (!(LUFTDATEN_ON)) {
+  if (!(LUFTDATEN_ON) || WiFi.status() != WL_CONNECTED) {
     return;
   }
   sendDUSTDatatoLuftdaten(averagePM1, averagePM25, averagePM10);
@@ -973,15 +1075,18 @@ void sendDataToLuftdaten(float & currentTemperature, float & currentPressure, fl
 }
 
 void getAPIIDFromLuftdaten() {
-	if (getLuftdatenJSON(atof(LATITUDE), atof(LONGITUDE)) == true) {
-      if (DEBUG) {
-        Serial.println("Luftdaten API data recived!\n");
-      }
-	  parsingLuftdatenAPIJSON();
-      receivedLuftdatenAPIJSON = "";
-    } else {
-      if (DEBUG) {
-        Serial.println("Luftdaten API conection error!\n");
-      }
+  bool needDust = (LUFTDATEN_APIID == 0 && strcmp(DUST_MODEL, "Non") != 0);
+  bool needThp = (LUFTDATEN_THP_APIID == 0 && strcmp(THP_MODEL, "Non") != 0);
+  if (!needDust && !needThp) {
+    return;
+  }
+  if (getLuftdatenJSON(atof(LATITUDE), atof(LONGITUDE)) == true) {
+    if (DEBUG) {
+      Serial.println(F("Luftdaten API data received!\n"));
     }
+  } else {
+    if (DEBUG) {
+      Serial.println(F("Luftdaten API connection error!\n"));
+    }
+  }
 }

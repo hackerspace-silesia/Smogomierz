@@ -20,7 +20,7 @@ static const char WEB_CONFIG_DEVICE_PAGE_ALL[] PROGMEM = R"rawliteral(<html lang
 		  	<a class='nav-link' href='/update'>%{UpdatePageTitle}%</a>
 		  </li>
 	    </ul>
-</div></nav><form method='GET' action='/config_device_save'>
+</div></nav><form method='POST' action='/config_device_save'>
 					<main role='main' class='container'><div class='jumbotron'>
 					<center><h1>Smogly - %{TEXT_CONFIG_DEVICE_PAGE}%</h1></center><br>%{TEXT_INSTRUCIONSLINK}%<br><br>
 					<b>%{TEXT_DEVICENAME}%: </b>%{device_name}% <br>
@@ -34,9 +34,8 @@ static const char WEB_CONFIG_DEVICE_PAGE_ALL[] PROGMEM = R"rawliteral(<html lang
 					<hr>
 					<b>%{TEXT_TEMPHUMIPRESSSENSOR}%: </b>%{THP_MODELSelect}%
 					<b>%{TEXT_PMSENSOR}%: </b>%{DUST_MODELSelect}%
-					<hr>%{WEB_CONFIG_DEVICE_PAGE_FIRST_THP_PINS}%
-					%{WEB_CONFIG_DEVICE_PAGE_SECOND_THP_PINS}%
-					%{WEB_CONFIG_DEVICE_PAGE_DUST_PINS}%
+					<hr>%{DEV_FIRST_THP_PINS}%
+					%{DEV_DUST_PINS}%
 					<hr>
 					<b>%{TEXT_FREQUENTMEASUREMENTONOFF}%: </b>%{FREQUENTMEASUREMENT_Select}% %{TEXT_FREQUENTMEASUREMENTINFO}%<br>
 					<b>%{TEXT_MEASUREMENTFREQUENCY}%: </b>%{FREQUENTMEASUREMENT_time}%
@@ -63,7 +62,7 @@ static const char WEB_CONFIG_DEVICE_PAGE_ALL[] PROGMEM = R"rawliteral(<html lang
 					<br><br></center><hr><br><center>
 					%{SubmitButton}%
 	</center>
-		<br><hr><center><a href='http://smogly.org/' target='_blank'>Smogly</a> &#9830; <a href='https://hs-silesia.pl' target='_blank'>Hackerspace Silesia</a> &#9830;
+		<br><hr><center><a href='https://smogly.org/' target='_blank' rel='noopener noreferrer'>Smogly</a> &#9830; <a href='https://hs-silesia.pl' target='_blank' rel='noopener noreferrer'>Hackerspace Silesia</a> &#9830;
 			<script type='text/javascript'>
 		  		document.write(new Date().getFullYear());
 			</script>
@@ -78,11 +77,6 @@ static const char WEB_CONFIG_DEVICE_PAGE_FIRST_THP_PINS[] = R"rawliteral(%{TEXT_
 					<b>%{TEXT_FIRST_THP_SDA}%: </b>%{FIRST_THP_SDA}%
 					<b>%{TEXT_FIRST_THP_SCL}%: </b>%{FIRST_THP_SCL}%)rawliteral";
 
-static const char WEB_CONFIG_DEVICE_PAGE_SECOND_THP_PINS[] = R"rawliteral(<br><b>%{TEXT_SECOND_THP}%: </b>%{SECOND_THP}% %{SECOND_THP_PINS_CONFIG}%)rawliteral";
-
-static const char WEB_CONFIG_DEVICE_PAGE_SECOND_THP_PINS_CONFIG[] = R"rawliteral(<br><b>%{TEXT_SECOND_THP_SDA}%: </b>%{SECOND_THP_SDA}%
-	<b>%{TEXT_SECOND_THP_SCL}%: </b>%{SECOND_THP_SCL}%)rawliteral";
-
 static const char WEB_CONFIG_DEVICE_PAGE_DUST_PINS[] = R"rawliteral(<br>%{TEXT_DUST_TX_RX}% - %{DUST_MODEL}%<br>
 <b>%{TEXT_DUST_TX}%: </b>%{DUST_TX}%
 <b>%{TEXT_DUST_RX}%: </b>%{DUST_RX}%)rawliteral";
@@ -90,6 +84,6 @@ static const char WEB_CONFIG_DEVICE_PAGE_DUST_PINS[] = R"rawliteral(<br>%{TEXT_D
 static const char WEB_CONFIG_DEVICE_SHOWING_PM1[] = R"rawliteral(<b>%{TEXT_DISPLAYPM1}%: </b> %{DISPLAY_PM1}%)rawliteral";
 
 static const char WEB_CONFIG_DEVICE_HOMEKIT[] = R"rawliteral(<br><b>%{TEXT_HOMEKIT_SUPPORT}%: </b>%{HOMEKIT_SUPPORT_ON}%
-%{WEB_CONFIG_DEVICE_HOMEKIT_RESET_PAIR}%)rawliteral";
+%{DEV_HK_RESET_PAIR}%)rawliteral";
 
 static const char WEB_CONFIG_DEVICE_HOMEKIT_RESET_PAIR[] = "<b>%{TEXT_HOMEKIT_IS_PAIRED}%: </b>%{HOMEKIT_PAIRED_RESET}%";

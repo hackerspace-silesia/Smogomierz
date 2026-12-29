@@ -61,6 +61,7 @@ unsigned char NUMBEROFMEASUREMENTS = 10;
 bool LUFTDATEN_ON = false;
 bool LUFTDATEN_GRAPH_ON = false;
 int LUFTDATEN_APIID = 0;
+int LUFTDATEN_THP_APIID = 0;
 bool SMOGLIST_ON = true;
 
 bool AIRMONITOR_ON = false;
@@ -117,9 +118,9 @@ bool DEEPSLEEP_ON = false;
 
 bool DEBUG = false;
 #ifdef ARDUINO_ARCH_ESP8266
-bool AUTOUPDATE_ON = true;
+bool AUTOUPDATE_ON = false;
 #elif defined ARDUINO_ARCH_ESP32
-bool AUTOUPDATE_ON = true;
+bool AUTOUPDATE_ON = false;
 #endif
 
 bool CONFIG_AUTH = false;

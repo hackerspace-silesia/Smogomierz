@@ -8,12 +8,18 @@
 #define FORMAT_SPIFFS_IF_FAILED true
 
 void _safeCpy(char* dest, const JsonVariant &obj, const char* dflt = "", int CharSize = 255) {
-  const char* val = obj.as<const char*>();
-  if (val) {
-    strncpy(dest, val, CharSize);
-  } else {
-    strncpy(dest, dflt, CharSize);
+  if (CharSize <= 0) {
+    return;
   }
+  const char* val = obj.as<const char*>();
+  const char* src = val ? val : dflt;
+  int j = 0;
+  for (int i = 0; src[i] != '\0' && j < CharSize - 1; i++) {
+    if (src[i] != '\r' && src[i] != '\n') {
+      dest[j++] = src[i];
+    }
+  }
+  dest[j] = '\0';
 }
 
 bool loadConfig() {
@@ -29,18 +35,21 @@ bool loadConfig() {
   }
 
   size_t size = configFile.size();
-  if (size > 2048) {
-    Serial.println(F("Config file size is too large"));
+  if (size == 0 || size > 4096) {
+    configFile.close();
+    Serial.println(F("Config file size is invalid or too large"));
     return false;
   }
 
-  // Allocate a buffer to store contents of the file.
-  std::unique_ptr<char[]> buf(new char[size]);
+  // Allocate a buffer to store contents of the file (+1 for null terminator).
+  std::unique_ptr<char[]> buf(new char[size + 1]);
 
   // We don't use String here because ArduinoJson library requires the input
   // buffer to be mutable. If you don't use ArduinoJson, you may as well
   // use configFile.readString instead.
   configFile.readBytes(buf.get(), size);
+  buf[size] = '\0';
+  configFile.close();
 
   //StaticJsonDocument<capacity> jsonBuffer;
 #ifdef ARDUINO_ARCH_ESP8266
@@ -54,10 +63,10 @@ bool loadConfig() {
   DynamicJsonDocument jsonBuffer(ESP.getMaxAllocHeap());
 #endif
 
-  deserializeJson(jsonBuffer, buf.get());
+  DeserializationError error = deserializeJson(jsonBuffer, buf.get());
   JsonObject json = jsonBuffer.as<JsonObject>();
 
-  if (json.isNull()) {
+  if (error || json.isNull()) {
     Serial.println(F("Failed to parse config file"));
     return false;
   }
@@ -95,11 +104,23 @@ bool loadConfig() {
   _safeCpy(CONFIG_DUST_TX, json["CONFIG_DUST_TX"], "D1", 4);
   _safeCpy(CONFIG_DUST_RX, json["CONFIG_DUST_RX"], "D2", 4);
 
-  DUST_TIME = json["DUST_TIME"];
-  NUMBEROFMEASUREMENTS = json["NUMBEROFMEASUREMENTS"];
+  DUST_TIME = json["DUST_TIME"] | 1;
+  if (DUST_TIME < 1) {
+    DUST_TIME = 1;
+  }
+  NUMBEROFMEASUREMENTS = json["NUMBEROFMEASUREMENTS"] | 10;
+  if (NUMBEROFMEASUREMENTS < 1) {
+    NUMBEROFMEASUREMENTS = 1;
+  } else if (NUMBEROFMEASUREMENTS > 60) {
+    NUMBEROFMEASUREMENTS = 60;
+  }
 
   LUFTDATEN_ON = json["LUFTDATEN_ON"];
   LUFTDATEN_GRAPH_ON = json["LUFTDATEN_GRAPH_ON"];
+  LUFTDATEN_APIID = json["LUFTDATEN_APIID"] | 0;
+  if (LUFTDATEN_APIID < 0) LUFTDATEN_APIID = 0;
+  LUFTDATEN_THP_APIID = json["LUFTDATEN_THP_APIID"] | 0;
+  if (LUFTDATEN_THP_APIID < 0) LUFTDATEN_THP_APIID = 0;
   SMOGLIST_ON = json["SMOGLIST_ON"];
 
   AIRMONITOR_ON = json["AIRMONITOR_ON"];
@@ -150,8 +171,14 @@ bool loadConfig() {
   _safeCpy(AQI_ECO_HOST, json["AQI_ECO_HOST"], "host", 64);
   _safeCpy(AQI_ECO_PATH, json["AQI_ECO_PATH"], "path", 64);
 
-  SENDING_FREQUENCY = json["SENDING_FREQUENCY"];
-  SENDING_DB_FREQUENCY = json["SENDING_DB_FREQUENCY"];
+  SENDING_FREQUENCY = json["SENDING_FREQUENCY"] | 3;
+  if (SENDING_FREQUENCY < 1) {
+    SENDING_FREQUENCY = 1;
+  }
+  SENDING_DB_FREQUENCY = json["SENDING_DB_FREQUENCY"] | 3;
+  if (SENDING_DB_FREQUENCY < 1) {
+    SENDING_DB_FREQUENCY = 1;
+  }
   DEEPSLEEP_ON = json["DEEPSLEEP_ON"];
 
   DEBUG = json["DEBUG"];
@@ -188,7 +215,7 @@ bool loadConfig() {
       Serial.println(FREQUENTMEASUREMENT);
 
       Serial.print(F("Loaded SECOND_THP: "));
-      Serial.println(SECOND_THP_MODEL);
+      Serial.println(SECOND_THP);
       Serial.print(F("Loaded SECOND_THP_MODEL: "));
       Serial.println(SECOND_THP_MODEL);
 
@@ -240,7 +267,7 @@ bool loadConfig() {
       Serial.print(F("Loaded AIRMONITOR_GRAPH_ON: "));
       Serial.println(AIRMONITOR_GRAPH_ON);
       Serial.print(F("Loaded AIRMONITOR_API_KEY: "));
-      Serial.println(AIRMONITOR_API_KEY);
+      Serial.println(strlen(AIRMONITOR_API_KEY) > 0 ? F("***") : F(""));
       Serial.print(F("Loaded LATITUDE: "));
       Serial.println(LATITUDE);
       Serial.print(F("Loaded LONGITUDE: "));
@@ -255,11 +282,11 @@ bool loadConfig() {
       Serial.print(F("Loaded THINGSPEAK_GRAPH_ON: "));
       Serial.println(THINGSPEAK_GRAPH_ON);
       Serial.print(F("Loaded THINGSPEAK_API_KEY: "));
-      Serial.println(THINGSPEAK_API_KEY);
+      Serial.println(strlen(THINGSPEAK_API_KEY) > 0 ? F("***") : F(""));
       Serial.print(F("Loaded THINGSPEAK_CHANNEL_ID: "));
       Serial.println(THINGSPEAK_CHANNEL_ID);
       Serial.print(F("Loaded THINGSPEAK_READ_API_KEY: "));
-      Serial.println(THINGSPEAK_READ_API_KEY);
+      Serial.println(strlen(THINGSPEAK_READ_API_KEY) > 0 ? F("***") : F(""));
 
       Serial.print(F("Loaded INFLUXDB_ON: "));
       Serial.println(INFLUXDB_ON);
@@ -274,13 +301,13 @@ bool loadConfig() {
       Serial.print(F("Loaded INFLUXDB_USER: "));
       Serial.println(INFLUXDB_USER);
       Serial.print(F("Loaded INFLUXDB_PASSWORD: "));
-      Serial.println(INFLUXDB_PASSWORD);
+      Serial.println(strlen(INFLUXDB_PASSWORD) > 0 ? F("***") : F(""));
       Serial.print(F("Loaded INFLUXDB_ORG: "));
       Serial.println(INFLUXDB_ORG);
       Serial.print(F("Loaded INFLUXDB_BUCKET: "));
       Serial.println(INFLUXDB_BUCKET);
       Serial.print(F("Loaded INFLUXDB_TOKEN: "));
-      Serial.println(INFLUXDB_TOKEN);
+      Serial.println(strlen(INFLUXDB_TOKEN) > 0 ? F("***") : F(""));
 
       Serial.print(F("Loaded MQTT_ON: "));
       Serial.println(MQTT_ON);
@@ -291,7 +318,7 @@ bool loadConfig() {
       Serial.print(F("Loaded MQTT_USER: "));
       Serial.println(MQTT_USER);
       Serial.print(F("Loaded MQTT_PASSWORD: "));
-      Serial.println(MQTT_PASSWORD);
+      Serial.println(strlen(MQTT_PASSWORD) > 0 ? F("***") : F(""));
 
       Serial.print(F("Loaded MQTT_IP_IN_TOPIC: "));
       Serial.println(MQTT_IP_IN_TOPIC);
@@ -341,7 +368,7 @@ bool loadConfig() {
       Serial.print(F("Loaded CONFIG_USERNAME: "));
       Serial.println(CONFIG_USERNAME);
       Serial.print(F("Loaded CONFIG_PASSWORD: "));
-      Serial.println(CONFIG_PASSWORD);
+      Serial.println(strlen(CONFIG_PASSWORD) > 0 ? F("***") : F(""));
 
       Serial.print(F("Loaded MODEL: "));
       Serial.println(MODEL);
@@ -376,7 +403,7 @@ bool loadConfig() {
       Serial.println(FREQUENTMEASUREMENT);
 
       Serial.print("Loaded SECOND_THP: ");
-      Serial.println(SECOND_THP_MODEL);
+      Serial.println(SECOND_THP);
       Serial.print("Loaded SECOND_THP_MODEL: ");
       Serial.println(SECOND_THP_MODEL);
 
@@ -428,7 +455,7 @@ bool loadConfig() {
       Serial.print("Loaded AIRMONITOR_GRAPH_ON: ");
       Serial.println(AIRMONITOR_GRAPH_ON);
       Serial.print("Loaded AIRMONITOR_API_KEY: ");
-      Serial.println(AIRMONITOR_API_KEY);
+      Serial.println(strlen(AIRMONITOR_API_KEY) > 0 ? "***" : "");
       Serial.print("Loaded LATITUDE: ");
       Serial.println(LATITUDE);
       Serial.print("Loaded LONGITUDE: ");
@@ -443,11 +470,11 @@ bool loadConfig() {
       Serial.print("Loaded THINGSPEAK_GRAPH_ON: ");
       Serial.println(THINGSPEAK_GRAPH_ON);
       Serial.print("Loaded THINGSPEAK_API_KEY: ");
-      Serial.println(THINGSPEAK_API_KEY);
+      Serial.println(strlen(THINGSPEAK_API_KEY) > 0 ? "***" : "");
       Serial.print("Loaded THINGSPEAK_CHANNEL_ID: ");
       Serial.println(THINGSPEAK_CHANNEL_ID);
       Serial.print("Loaded THINGSPEAK_READ_API_KEY: ");
-      Serial.println(THINGSPEAK_READ_API_KEY);
+      Serial.println(strlen(THINGSPEAK_READ_API_KEY) > 0 ? "***" : "");
 
       Serial.print("Loaded INFLUXDB_ON: ");
       Serial.println(INFLUXDB_ON);
@@ -462,13 +489,13 @@ bool loadConfig() {
       Serial.print("Loaded INFLUXDB_USER: ");
       Serial.println(INFLUXDB_USER);
       Serial.print("Loaded INFLUXDB_PASSWORD: ");
-      Serial.println(INFLUXDB_PASSWORD);
+      Serial.println(strlen(INFLUXDB_PASSWORD) > 0 ? "***" : "");
       Serial.print("Loaded INFLUXDB_ORG: ");
       Serial.println(INFLUXDB_ORG);
       Serial.print("Loaded INFLUXDB_BUCKET: ");
       Serial.println(INFLUXDB_BUCKET);
       Serial.print("Loaded INFLUXDB_TOKEN: ");
-      Serial.println(INFLUXDB_TOKEN);
+      Serial.println(strlen(INFLUXDB_TOKEN) > 0 ? "***" : "");
 
       Serial.print("Loaded MQTT_ON: ");
       Serial.println(MQTT_ON);
@@ -479,7 +506,7 @@ bool loadConfig() {
       Serial.print("Loaded MQTT_USER: ");
       Serial.println(MQTT_USER);
       Serial.print("Loaded MQTT_PASSWORD: ");
-      Serial.println(MQTT_PASSWORD);
+      Serial.println(strlen(MQTT_PASSWORD) > 0 ? "***" : "");
 
       Serial.print("Loaded MQTT_IP_IN_TOPIC: ");
       Serial.println(MQTT_IP_IN_TOPIC);
@@ -529,7 +556,7 @@ bool loadConfig() {
       Serial.print("Loaded CONFIG_USERNAME: ");
       Serial.println(CONFIG_USERNAME);
       Serial.print("Loaded CONFIG_PASSWORD: ");
-      Serial.println(CONFIG_PASSWORD);
+      Serial.println(strlen(CONFIG_PASSWORD) > 0 ? "***" : "");
 
       Serial.print("Loaded MODEL: ");
       Serial.println(MODEL);
@@ -792,6 +819,8 @@ bool saveConfig() {
 
   json["LUFTDATEN_ON"] = bool(LUFTDATEN_ON);
   json["LUFTDATEN_GRAPH_ON"] = bool(LUFTDATEN_GRAPH_ON);
+  json["LUFTDATEN_APIID"] = int(LUFTDATEN_APIID);
+  json["LUFTDATEN_THP_APIID"] = int(LUFTDATEN_THP_APIID);
   
   json["SMOGLIST_ON"] = bool(SMOGLIST_ON);
 
@@ -875,6 +904,7 @@ bool saveConfig() {
   }
 
   serializeJson(json, configFile);
+  configFile.close();
   if (DEBUG) {
 #ifdef ARDUINO_ARCH_ESP8266
     Serial.println(F("config saved"));

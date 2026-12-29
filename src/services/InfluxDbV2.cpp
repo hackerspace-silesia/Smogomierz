@@ -69,19 +69,19 @@ void InfluxdbV2::setToken(String token){
 
 void InfluxdbV2::begin() {
   // TODO: recreate HttpClient on db change?
-	WiFiClient client_influxDB;
-
+	_client.setTimeout(3000);
+	http.setTimeout(3000);
 	if (!strcmp(INFLUXDB_VERSION, "2")) {	
 		
-		http.begin(client_influxDB, _host, _port, "/api/v2/write?org=" + _org + "&bucket=" + _bucket);
+		http.begin(_client, _host, _port, "/api/v2/write?org=" + _org + "&bucket=" + _bucket);
 		
 		http.addHeader("Authorization", "Token " + _token);
 	  	http.addHeader("Content-Type", "text/plain");
 	} else {
-		if (_user and _pass) {
-			http.begin(client_influxDB, _host, _port, "/write?u=" + _user + "&p=" + _pass + "&db=" + _db);
+		if (_user.length() > 0 && _pass.length() > 0) {
+			http.begin(_client, _host, _port, "/write?u=" + _user + "&p=" + _pass + "&db=" + _db);
 		} else {
-			http.begin(client_influxDB, _host, _port, "/write?&db=" + _db);
+			http.begin(_client, _host, _port, "/write?db=" + _db);
 		}
 		http.addHeader("Content-Type", "text/plain");
 	}
@@ -118,7 +118,7 @@ boolean InfluxdbV2::write(InfluxDataV2 data) { return write(data.toString()); }
  */
 boolean InfluxdbV2::write(String data) {
 	if (!strcmp(INFLUXDB_VERSION, "2")) {	
-		if(_token == 0 || _token.length() < 10){
+		if (_token.length() < 10) {
     		//Serial.println("#####\nInvalid Access Token\n#####");
     	return false;
   		}

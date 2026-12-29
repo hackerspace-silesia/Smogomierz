@@ -215,16 +215,28 @@ void handle_root() {
     }
   }
 
-  if (AIRMONITOR_GRAPH_ON) {
-    message += FPSTR(WEB_ROOT_PAGE_AIRMONITOR_GRAPH);
-    message.replace(F("{LATITUDE}"), String(LATITUDE));
-    message.replace(F("{LONGITUDE}"), String(LONGITUDE));
-  }
+  if (LUFTDATEN_GRAPH_ON) {
+    if (LUFTDATEN_APIID > 0 && strcmp(DUST_MODEL, "Non") != 0) {
+      String pmGraph = FPSTR(WEB_ROOT_PAGE_LUFTDATEN_PM_GRAPH);
+      pmGraph.replace(F("{NODE_LUFTDATEN_ID}"), String(LUFTDATEN_APIID));
+      message += pmGraph;
+    }
+    if (LUFTDATEN_THP_APIID > 0 && strcmp(THP_MODEL, "Non") != 0) {
+      String tempGraph = FPSTR(WEB_ROOT_PAGE_LUFTDATEN_TEMP_GRAPH);
+      tempGraph.replace(F("{NODE_LUFTDATEN_THP_ID}"), String(LUFTDATEN_THP_APIID));
+      message += tempGraph;
 
-  if (THINGSPEAK_GRAPH_ON) {
-    message += FPSTR(WEB_ROOT_PAGE_THINGSPEAK_GRAPH);
-    message.replace(F("{THINGSPEAK_CHANNEL_ID}"), String(THINGSPEAK_CHANNEL_ID));
-	message.replace(F("{THINGSPEAK_READ_API_KEY}"), String(THINGSPEAK_READ_API_KEY));
+      if (!strcmp(THP_MODEL, "BME280") || !strcmp(THP_MODEL, "HTU21") || !strcmp(THP_MODEL, "DHT22") || !strcmp(THP_MODEL, "SHT1x")) {
+        String humiGraph = FPSTR(WEB_ROOT_PAGE_LUFTDATEN_HUMI_GRAPH);
+        humiGraph.replace(F("{NODE_LUFTDATEN_THP_ID}"), String(LUFTDATEN_THP_APIID));
+        message += humiGraph;
+      }
+      if (!strcmp(THP_MODEL, "BME280") || !strcmp(THP_MODEL, "BMP280")) {
+        String pressGraph = FPSTR(WEB_ROOT_PAGE_LUFTDATEN_PRESS_GRAPH);
+        pressGraph.replace(F("{NODE_LUFTDATEN_THP_ID}"), String(LUFTDATEN_THP_APIID));
+        message += pressGraph;
+      }
+    }
   }
 
   message += FPSTR(WEB_PAGE_FOOTER);
@@ -509,7 +521,11 @@ String _addLanguageSelect(const String &key, const String &value) {
 String _escapeString (const String &value) {
   String trimmed = value;
   trimmed.trim();
-  trimmed.replace("'", "&#39;");
+  trimmed.replace(F("&"), F("&amp;"));
+  trimmed.replace(F("<"), F("&lt;"));
+  trimmed.replace(F(">"), F("&gt;"));
+  trimmed.replace(F("\""), F("&quot;"));
+  trimmed.replace(F("'"), F("&#39;"));
   return trimmed;
 }
 
@@ -532,7 +548,8 @@ String _addMQTTTextInput(const String &key, const String &value, const String &p
 String _addPasswdInput(const String &key, const String &value, const String &postfix = "") {
   String input = FPSTR(WEB_CONFIG_PAGE_PASSWDINPUT);
   input.replace("{key}", key);
-  input.replace("{value}", _escapeString(value));
+  input.replace("{value}", "");
+  input.replace("{placeholder}", value.length() > 0 ? "********" : "");
   input.replace("{postfix}", postfix);
   return input;
 }
@@ -590,6 +607,11 @@ String _add_homekit_reset() {
 }
 
 void handle_config() {
+  if (CONFIG_AUTH == true) {
+    if (!WebServer.authenticate(CONFIG_USERNAME, CONFIG_PASSWORD)) {
+      return WebServer.requestAuthentication(DIGEST_AUTH, www_realm, authFailResponse);
+    }
+  }
   String message = FPSTR(WEB_PAGE_HEADER);
   message.replace(F("{WEB_PAGE_CSS}"), FPSTR(WEB_PAGE_HEADER_CSS));
   message.replace(F("{Language}"), (TEXT_LANG));
@@ -1096,7 +1118,7 @@ void _handle_adv_mqtt_config(bool is_success) {
   message.replace(F("{TEXT_MQTT_DEVICENAME_IN_TOPIC}"), (TEXT_MQTT_DEVICENAME_IN_TOPIC));
   message.replace(F("{MQTT_DEVICENAME_IN_TOPIC}"), _addBoolSelect("MQTT_DEVICENAME_IN_TOPIC", MQTT_DEVICENAME_IN_TOPIC));
 
-  message.replace(F("{TEXT_MQTT_SLASH_AT_THE_BEGINNING}"), (TEXT_MQTT_SLASH_AT_THE_BEGINNING));
+  message.replace(F("{TEXT_MQTT_SLASH_BEGIN}"), (TEXT_MQTT_SLASH_AT_THE_BEGINNING));
   message.replace(F("{MQTT_SLASH_AT_THE_BEGINNING}"), _addBoolSelect("MQTT_SLASH_AT_THE_BEGINNING", MQTT_SLASH_AT_THE_BEGINNING));
   
   message.replace(F("{TEXT_MQTT_SLASH_AT_THE_END}"), (TEXT_MQTT_SLASH_AT_THE_END));
@@ -1418,7 +1440,13 @@ void _set_language() {
 }
 
 void _parseAsCString(char* dest, String value, int CStringSize = 255) {
-  strncpy(dest, value.c_str(), CStringSize);
+  if (CStringSize <= 0) {
+    return;
+  }
+  value.replace("\r", "");
+  value.replace("\n", "");
+  strncpy(dest, value.c_str(), CStringSize - 1);
+  dest[CStringSize - 1] = '\0';
 }
 
 void handle_config_device() {
@@ -1434,6 +1462,11 @@ void handle_adv_mqtt_config() {
 }
 
 void handle_config_device_post() {
+  if (CONFIG_AUTH == true) {
+    if (!WebServer.authenticate(CONFIG_USERNAME, CONFIG_PASSWORD)) {
+      return WebServer.requestAuthentication(DIGEST_AUTH, www_realm, authFailResponse);
+    }
+  }
   int need_update = 0;
   if (DEBUG) {
     Serial.println(F("POST CONFIG START!!"));
@@ -1452,16 +1485,16 @@ void handle_config_device_post() {
   // REMEMBER TO ADD/EDIT KEYS IN config.h AND spiffs.cpp!!
   DEVICENAME_AUTO = _parseAsBool(WebServer.arg("DEVICENAME_AUTO"));
   if (!DEVICENAME_AUTO) {
-    _parseAsCString(DEVICENAME, WebServer.arg("DEVICENAME"), 32);
+    _parseAsCString(DEVICENAME, WebServer.arg("DEVICENAME"), sizeof(DEVICENAME));
   }
   DISPLAY_PM1 = _parseAsBool(WebServer.arg("DISPLAY_PM1"));
-  _parseAsCString(LANGUAGE, WebServer.arg("LANGUAGE"), 32);
+  _parseAsCString(LANGUAGE, WebServer.arg("LANGUAGE"), sizeof(LANGUAGE));
   _set_language();
 
   char oldTHP_MODEL[32];
   strcpy(oldTHP_MODEL, THP_MODEL);
-  _parseAsCString(THP_MODEL, WebServer.arg("THP_MODEL"), 32);
-  _parseAsCString(SECOND_THP_MODEL, WebServer.arg("SECOND_THP_MODEL"), 32);
+  _parseAsCString(THP_MODEL, WebServer.arg("THP_MODEL"), sizeof(THP_MODEL));
+  _parseAsCString(SECOND_THP_MODEL, WebServer.arg("SECOND_THP_MODEL"), sizeof(SECOND_THP_MODEL));
 
   if (strcmp(THP_MODEL, oldTHP_MODEL) and !strcmp(THP_MODEL, "BME280-SparkFun")) {
     need_update = 1;
@@ -1469,7 +1502,7 @@ void handle_config_device_post() {
 
   char oldDUST_MODEL[32];
   strcpy(oldDUST_MODEL, DUST_MODEL);
-  _parseAsCString(DUST_MODEL, WebServer.arg("DUST_MODEL"), 32);
+  _parseAsCString(DUST_MODEL, WebServer.arg("DUST_MODEL"), sizeof(DUST_MODEL));
 
   // DUST Sensor config - START
   if (!strcmp(PMSENSORVERSION, "PMS")) {
@@ -1524,22 +1557,24 @@ void handle_config_device_post() {
     }
   }
   // DUST Sensor config - END
-  _parseAsCString(CONFIG_FIRST_THP_SDA, WebServer.arg("CONFIG_FIRST_THP_SDA"), 8);
-  _parseAsCString(CONFIG_FIRST_THP_SCL, WebServer.arg("CONFIG_FIRST_THP_SCL"), 8);
+  _parseAsCString(CONFIG_FIRST_THP_SDA, WebServer.arg("CONFIG_FIRST_THP_SDA"), sizeof(CONFIG_FIRST_THP_SDA));
+  _parseAsCString(CONFIG_FIRST_THP_SCL, WebServer.arg("CONFIG_FIRST_THP_SCL"), sizeof(CONFIG_FIRST_THP_SCL));
 
-  _parseAsCString(CONFIG_SECOND_THP_SDA, WebServer.arg("CONFIG_SECOND_THP_SDA"), 8);
-  _parseAsCString(CONFIG_SECOND_THP_SCL, WebServer.arg("CONFIG_SECOND_THP_SCL"), 8);
+  _parseAsCString(CONFIG_SECOND_THP_SDA, WebServer.arg("CONFIG_SECOND_THP_SDA"), sizeof(CONFIG_SECOND_THP_SDA));
+  _parseAsCString(CONFIG_SECOND_THP_SCL, WebServer.arg("CONFIG_SECOND_THP_SCL"), sizeof(CONFIG_SECOND_THP_SCL));
 
-  _parseAsCString(CONFIG_DUST_TX, WebServer.arg("CONFIG_DUST_TX"), 8);
-  _parseAsCString(CONFIG_DUST_RX, WebServer.arg("CONFIG_DUST_RX"), 8);
+  _parseAsCString(CONFIG_DUST_TX, WebServer.arg("CONFIG_DUST_TX"), sizeof(CONFIG_DUST_TX));
+  _parseAsCString(CONFIG_DUST_RX, WebServer.arg("CONFIG_DUST_RX"), sizeof(CONFIG_DUST_RX));
 
   SECOND_THP = _parseAsBool(WebServer.arg("SECOND_THP"));
 
   yield();
   FREQUENTMEASUREMENT = _parseAsBool(WebServer.arg("FREQUENTMEASUREMENT"));
 
-  DUST_TIME = WebServer.arg("DUST_TIME").toInt();
-  NUMBEROFMEASUREMENTS = WebServer.arg("NUMBEROFMEASUREMENTS").toInt();
+  int dustTimeVal = WebServer.arg("DUST_TIME").toInt();
+  DUST_TIME = dustTimeVal < 1 ? 1 : (dustTimeVal > 255 ? 255 : dustTimeVal);
+  int numVal = WebServer.arg("NUMBEROFMEASUREMENTS").toInt();
+  NUMBEROFMEASUREMENTS = numVal < 1 ? 1 : (numVal > MAX_PM_MEASUREMENTS ? MAX_PM_MEASUREMENTS : numVal);
 
   DEEPSLEEP_ON = _parseAsBool(WebServer.arg("DEEPSLEEP_ON"));
   MYALTITUDE = WebServer.arg("MYALTITUDE").toInt();
@@ -1548,10 +1583,12 @@ void handle_config_device_post() {
   AUTOUPDATE_ON = _parseAsBool(WebServer.arg("AUTOUPDATE_ON"));
 
   CONFIG_AUTH = _parseAsBool(WebServer.arg("CONFIG_AUTH"));
-  _parseAsCString(CONFIG_USERNAME, WebServer.arg("CONFIG_USERNAME"), 64);
-  _parseAsCString(CONFIG_PASSWORD, WebServer.arg("CONFIG_PASSWORD"), 256);
+  _parseAsCString(CONFIG_USERNAME, WebServer.arg("CONFIG_USERNAME"), sizeof(CONFIG_USERNAME));
+  if (WebServer.arg("CONFIG_PASSWORD").length() > 0) {
+    _parseAsCString(CONFIG_PASSWORD, WebServer.arg("CONFIG_PASSWORD"), sizeof(CONFIG_PASSWORD));
+  }
 
-  _parseAsCString(MODEL, WebServer.arg("MODEL"), 32);
+  _parseAsCString(MODEL, WebServer.arg("MODEL"), sizeof(MODEL));
 
 
   HOMEKIT_SUPPORT = _parseAsBool(WebServer.arg("HOMEKIT_SUPPORT"));
@@ -1598,6 +1635,11 @@ void handle_config_device_post() {
 }
 
 void handle_config_services_post() {
+  if (CONFIG_AUTH == true) {
+    if (!WebServer.authenticate(CONFIG_USERNAME, CONFIG_PASSWORD)) {
+      return WebServer.requestAuthentication(DIGEST_AUTH, www_realm, authFailResponse);
+    }
+  }
   if (DEBUG) {
     Serial.println(F("POST CONFIG START!!"));
     int argsLen = WebServer.args();
@@ -1618,36 +1660,53 @@ void handle_config_services_post() {
 
   SMOGLIST_ON = _parseAsBool(WebServer.arg("SMOGLIST_ON"));
   LUFTDATEN_ON = _parseAsBool(WebServer.arg("LUFTDATEN_ON"));
+  if (WebServer.hasArg("LUFTDATEN_GRAPH_ON")) {
+    LUFTDATEN_GRAPH_ON = _parseAsBool(WebServer.arg("LUFTDATEN_GRAPH_ON"));
+  }
+  if (WebServer.hasArg("LUFTDATEN_APIID")) {
+    int pmId = WebServer.arg("LUFTDATEN_APIID").toInt();
+    LUFTDATEN_APIID = pmId > 0 ? pmId : 0;
+  }
+  if (WebServer.hasArg("LUFTDATEN_THP_APIID")) {
+    int thpId = WebServer.arg("LUFTDATEN_THP_APIID").toInt();
+    LUFTDATEN_THP_APIID = thpId > 0 ? thpId : 0;
+  }
 
   AQI_ECO_ON = _parseAsBool(WebServer.arg("AQI_ECO_ON"));
-  _parseAsCString(AQI_ECO_HOST, WebServer.arg("AQI_ECO_HOST"), 128);
-  _parseAsCString(AQI_ECO_PATH, WebServer.arg("AQI_ECO_PATH"), 64);
+  _parseAsCString(AQI_ECO_HOST, WebServer.arg("AQI_ECO_HOST"), sizeof(AQI_ECO_HOST));
+  _parseAsCString(AQI_ECO_PATH, WebServer.arg("AQI_ECO_PATH"), sizeof(AQI_ECO_PATH));
 
   AIRMONITOR_ON = _parseAsBool(WebServer.arg("AIRMONITOR_ON"));
   AIRMONITOR_GRAPH_ON = _parseAsBool(WebServer.arg("AIRMONITOR_GRAPH_ON"));
 
-  _parseAsCString(LATITUDE, WebServer.arg("LATITUDE"), 16);
-  _parseAsCString(LONGITUDE, WebServer.arg("LONGITUDE"), 16);
-  _parseAsCString(EMAIL, WebServer.arg("EMAIL"), 128);
+  String latVal = WebServer.arg("LATITUDE");
+  latVal.replace(",", ".");
+  _parseAsCString(LATITUDE, latVal, sizeof(LATITUDE));
+  String lonVal = WebServer.arg("LONGITUDE");
+  lonVal.replace(",", ".");
+  _parseAsCString(LONGITUDE, lonVal, sizeof(LONGITUDE));
+  _parseAsCString(EMAIL, WebServer.arg("EMAIL"), sizeof(EMAIL));
   
 
   THINGSPEAK_ON = _parseAsBool(WebServer.arg("THINGSPEAK_ON"));
   THINGSPEAK_GRAPH_ON = _parseAsBool(WebServer.arg("THINGSPEAK_GRAPH_ON"));
-  _parseAsCString(THINGSPEAK_API_KEY, WebServer.arg("THINGSPEAK_API_KEY"), 32);
+  _parseAsCString(THINGSPEAK_API_KEY, WebServer.arg("THINGSPEAK_API_KEY"), sizeof(THINGSPEAK_API_KEY));
   THINGSPEAK_CHANNEL_ID = WebServer.arg("THINGSPEAK_CHANNEL_ID").toInt();
-  _parseAsCString(THINGSPEAK_READ_API_KEY, WebServer.arg("THINGSPEAK_READ_API_KEY"), 32);
+  _parseAsCString(THINGSPEAK_READ_API_KEY, WebServer.arg("THINGSPEAK_READ_API_KEY"), sizeof(THINGSPEAK_READ_API_KEY));
 
   INFLUXDB_ON = _parseAsBool(WebServer.arg("INFLUXDB_ON"));
-  _parseAsCString(INFLUXDB_VERSION, WebServer.arg("INFLUXDB_VERSION"), 16);
-  _parseAsCString(INFLUXDB_HOST, WebServer.arg("INFLUXDB_HOST"), 128);
+  _parseAsCString(INFLUXDB_VERSION, WebServer.arg("INFLUXDB_VERSION"), sizeof(INFLUXDB_VERSION));
+  _parseAsCString(INFLUXDB_HOST, WebServer.arg("INFLUXDB_HOST"), sizeof(INFLUXDB_HOST));
   INFLUXDB_PORT = WebServer.arg("INFLUXDB_PORT").toInt();
-  _parseAsCString(INFLUXDB_DATABASE, WebServer.arg("INFLUXDB_DATABASE"), 64);
-  _parseAsCString(INFLUXDB_USER, WebServer.arg("INFLUXDB_USER"), 64);
-  _parseAsCString(INFLUXDB_PASSWORD, WebServer.arg("INFLUXDB_PASSWORD"), 64);
+  _parseAsCString(INFLUXDB_DATABASE, WebServer.arg("INFLUXDB_DATABASE"), sizeof(INFLUXDB_DATABASE));
+  _parseAsCString(INFLUXDB_USER, WebServer.arg("INFLUXDB_USER"), sizeof(INFLUXDB_USER));
+  if (WebServer.arg("INFLUXDB_PASSWORD").length() > 0) {
+    _parseAsCString(INFLUXDB_PASSWORD, WebServer.arg("INFLUXDB_PASSWORD"), sizeof(INFLUXDB_PASSWORD));
+  }
 
-  _parseAsCString(INFLUXDB_ORG, WebServer.arg("INFLUXDB_ORG"), 64);
-  _parseAsCString(INFLUXDB_BUCKET, WebServer.arg("INFLUXDB_BUCKET"), 64);
-  _parseAsCString(INFLUXDB_TOKEN, WebServer.arg("INFLUXDB_TOKEN"), 64);
+  _parseAsCString(INFLUXDB_ORG, WebServer.arg("INFLUXDB_ORG"), sizeof(INFLUXDB_ORG));
+  _parseAsCString(INFLUXDB_BUCKET, WebServer.arg("INFLUXDB_BUCKET"), sizeof(INFLUXDB_BUCKET));
+  _parseAsCString(INFLUXDB_TOKEN, WebServer.arg("INFLUXDB_TOKEN"), sizeof(INFLUXDB_TOKEN));
 
   if (DEBUG) {
     Serial.println(F("POST CONFIG END!!"));
@@ -1663,6 +1722,11 @@ void handle_config_services_post() {
 }
 
 void handle_adv_mqtt_config_post() {
+  if (CONFIG_AUTH == true) {
+    if (!WebServer.authenticate(CONFIG_USERNAME, CONFIG_PASSWORD)) {
+      return WebServer.requestAuthentication(DIGEST_AUTH, www_realm, authFailResponse);
+    }
+  }
   if (DEBUG) {
     Serial.println(F("POST CONFIG START!!"));
     int argsLen = WebServer.args();
@@ -1678,24 +1742,26 @@ void handle_adv_mqtt_config_post() {
   }
 
   // REMEMBER TO ADD/EDIT KEYS IN config.h AND spiffs.cpp!!
-   MQTT_ON = _parseAsBool(WebServer.arg("MQTT_ON"));
-  _parseAsCString(MQTT_HOST, WebServer.arg("MQTT_HOST"), 128);
+  MQTT_ON = _parseAsBool(WebServer.arg("MQTT_ON"));
+  _parseAsCString(MQTT_HOST, WebServer.arg("MQTT_HOST"), sizeof(MQTT_HOST));
   MQTT_PORT = WebServer.arg("MQTT_PORT").toInt();
-  _parseAsCString(MQTT_USER, WebServer.arg("MQTT_USER"), 64);
-  _parseAsCString(MQTT_PASSWORD, WebServer.arg("MQTT_PASSWORD"), 64);
+  _parseAsCString(MQTT_USER, WebServer.arg("MQTT_USER"), sizeof(MQTT_USER));
+  if (WebServer.arg("MQTT_PASSWORD").length() > 0) {
+    _parseAsCString(MQTT_PASSWORD, WebServer.arg("MQTT_PASSWORD"), sizeof(MQTT_PASSWORD));
+  }
 
   MQTT_IP_IN_TOPIC = _parseAsBool(WebServer.arg("MQTT_IP_IN_TOPIC"));
   MQTT_DEVICENAME_IN_TOPIC = _parseAsBool(WebServer.arg("MQTT_DEVICENAME_IN_TOPIC"));
   MQTT_SLASH_AT_THE_BEGINNING = _parseAsBool(WebServer.arg("MQTT_SLASH_AT_THE_BEGINNING"));
   MQTT_SLASH_AT_THE_END = _parseAsBool(WebServer.arg("MQTT_SLASH_AT_THE_END"));
 
-  _parseAsCString(MQTT_TOPIC_TEMP, WebServer.arg("MQTT_TOPIC_TEMP"), 128);
-  _parseAsCString(MQTT_TOPIC_HUMI, WebServer.arg("MQTT_TOPIC_HUMI"), 128);
-  _parseAsCString(MQTT_TOPIC_PRESS, WebServer.arg("MQTT_TOPIC_PRESS"), 128);
-  _parseAsCString(MQTT_TOPIC_PM1, WebServer.arg("MQTT_TOPIC_PM1"), 128);
-  _parseAsCString(MQTT_TOPIC_PM25, WebServer.arg("MQTT_TOPIC_PM25"), 128);
-  _parseAsCString(MQTT_TOPIC_PM10, WebServer.arg("MQTT_TOPIC_PM10"), 128);
-  _parseAsCString(MQTT_TOPIC_AIRQUALITY, WebServer.arg("MQTT_TOPIC_AIRQUALITY"), 128);
+  _parseAsCString(MQTT_TOPIC_TEMP, WebServer.arg("MQTT_TOPIC_TEMP"), sizeof(MQTT_TOPIC_TEMP));
+  _parseAsCString(MQTT_TOPIC_HUMI, WebServer.arg("MQTT_TOPIC_HUMI"), sizeof(MQTT_TOPIC_HUMI));
+  _parseAsCString(MQTT_TOPIC_PRESS, WebServer.arg("MQTT_TOPIC_PRESS"), sizeof(MQTT_TOPIC_PRESS));
+  _parseAsCString(MQTT_TOPIC_PM1, WebServer.arg("MQTT_TOPIC_PM1"), sizeof(MQTT_TOPIC_PM1));
+  _parseAsCString(MQTT_TOPIC_PM25, WebServer.arg("MQTT_TOPIC_PM25"), sizeof(MQTT_TOPIC_PM25));
+  _parseAsCString(MQTT_TOPIC_PM10, WebServer.arg("MQTT_TOPIC_PM10"), sizeof(MQTT_TOPIC_PM10));
+  _parseAsCString(MQTT_TOPIC_AIRQUALITY, WebServer.arg("MQTT_TOPIC_AIRQUALITY"), sizeof(MQTT_TOPIC_AIRQUALITY));
 
   if (DEBUG) {
     Serial.println(F("POST CONFIG END!!"));

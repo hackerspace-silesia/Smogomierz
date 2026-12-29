@@ -34,6 +34,7 @@ extern unsigned char NUMBEROFMEASUREMENTS;
 extern bool LUFTDATEN_ON;
 extern bool LUFTDATEN_GRAPH_ON;
 extern int LUFTDATEN_APIID;
+extern int LUFTDATEN_THP_APIID;
 extern bool SMOGLIST_ON;
 
 extern bool AIRMONITOR_ON;
@@ -103,7 +104,7 @@ extern bool HOMEKIT_SUPPORT;
 const char HOMEKIT_PASSWORD[16] PROGMEM = "111-11-111";
 
 
-#ifdef DUSTSENSOR_PMS5003_7003_BME280_0x76 || DUSTSENSOR_PMS5003_7003_BME280_0x77
+#if defined(DUSTSENSOR_PMS5003_7003_BME280_0x76) || defined(DUSTSENSOR_PMS5003_7003_BME280_0x77)
 const char PMSENSORVERSION[] PROGMEM = "PMS";
 #elif defined DUSTSENSOR_SDS011_21
 const char PMSENSORVERSION[] PROGMEM = "SDS";
@@ -118,10 +119,10 @@ const char PMSENSORVERSION[] PROGMEM = "PMS";
 extern char SERVERSOFTWAREVERSION[32];
 extern char CURRENTSOFTWAREVERSION[32];
 #if defined(ARDUINO_ARCH_ESP8266)
-const char SOFTWAREVERSION[] PROGMEM = "2.8.1 build " __TIME__ " " __DATE__;
+const char SOFTWAREVERSION[] PROGMEM = "2.9.5 build " __TIME__ " " __DATE__;
 const char HARDWAREVERSION[] PROGMEM = "1.0 - ESP8266";
 #elif defined(ARDUINO_ARCH_ESP32)
-const char SOFTWAREVERSION[] PROGMEM = "2.8.1 build " __TIME__ " " __DATE__;
+const char SOFTWAREVERSION[] PROGMEM = "2.9.5 build " __TIME__ " " __DATE__;
 const char HARDWAREVERSION[] PROGMEM = "2.0 - ESP32";
 
 #endif

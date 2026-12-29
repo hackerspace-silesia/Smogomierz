@@ -64,6 +64,7 @@ bool PMS::readUntil(DATA& data, uint16_t timeout)
   {
     loop();
     if (_status == STATUS_OK) break;
+    yield();
   } while (millis() - start < timeout);
 
   return _status == STATUS_OK;

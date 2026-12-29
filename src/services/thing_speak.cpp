@@ -14,6 +14,7 @@ void sendDataToThingSpeak(float & currentTemperature, float & currentPressure, f
     }
 
     WiFiClient client;
+    client.setTimeout(3000);
     ThingSpeak.begin(client);
 	if (strcmp(DUST_MODEL, "Non")) {
 		ThingSpeak.setField(1, averagePM1);

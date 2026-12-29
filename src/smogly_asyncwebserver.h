@@ -73,12 +73,8 @@ static String handle_root_processor(const String& var)
       if (var == F("{TEXT_AUTOUPDATEWARNING}")) {
         message += String(TEXT_AUTOUPDATEWARNING);
       }
-      if (var == F("{TEXT_FWUPDATEBUTTON}")) {
-        message += String(TEXT_FWUPDATEBUTTON);
-      }
 
-    }
-    if (var == F("{WEB_UPDATE_INFO_WARNING}")) {
+    } else if (var == F("{WEB_UPDATE_INFO_WARNING}")) {
       message += "";
     }
   } else {
@@ -88,17 +84,16 @@ static String handle_root_processor(const String& var)
   }
 
   if (!strcmp(THP_MODEL, "Non")) {
-    if (var == F("{WEB_ROOT_PAGE_MEASUREMENTS_THP1")) {
+    if (var == F("{ROOT_PAGE_THP1}")) {
       message += "";
     }
   } else {
-    if (var == F("{WEB_ROOT_PAGE_MEASUREMENTS_THP1")) {
-      takeTHPMeasurements();
+    if (var == F("{ROOT_PAGE_THP1}")) {
       message += String(WEB_ROOT_PAGE_MEASUREMENTS_THP1);
       message.replace(F("{TEXT_WEATHER}"), String(TEXT_WEATHER));
 
       if (!strcmp(THP_MODEL, "BME280")) {
-        if (checkBmeStatus()) {
+        if (thpValid) {
             message.replace(F("{TEXT_TEMPERATURE}"), String(TEXT_TEMPERATURE));
             message.replace(F("{TEXT_HUMIDITY}"), String(TEXT_HUMIDITY));
             message.replace(F("{TEXT_PRESSURE}"), String(TEXT_PRESSURE));
@@ -107,75 +102,88 @@ static String handle_root_processor(const String& var)
             message.replace(F("{Temperature}"), String(int(currentTemperature)));
             message.replace(F("{Pressure}"), String(int(currentPressure)));
             message.replace(F("{Humidity}"), String(int(currentHumidity)));
-            message.replace(F("{Dewpoint}"), String(int(pow((currentHumidity) / 100, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112)));
+            message.replace(F("{Dewpoint}"), String(currentHumidity > 0 ? int(pow((currentHumidity) / 100.0, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112) : 0));
         } else {
-          message.replace(F("{TEXT_TEMPERATURE}: {Temperature} °C"), "");
-          message.replace(F("{TEXT_HUMIDITY}: {Humidity} %"), "");
-          message.replace(F("{TEXT_PRESSURE}: {Pressure} hPa"), "");
-          message.replace(F("{TEXT_DEWPOINT}: {Dewpoint} °C"), "");
+          message.replace(F("{TEXT_TEMPERATURE}: <span id='val-temp'>{Temperature}</span> °C"), "");
+          message.replace(F("{TEXT_HUMIDITY}: <span id='val-humi'>{Humidity}</span> &#37;"), "");
+          message.replace(F("{TEXT_PRESSURE}: <span id='val-press'>{Pressure}</span> hPa"), "");
+          message.replace(F("{TEXT_DEWPOINT}: <span id='val-dew'>{Dewpoint}</span> °C"), "");
         }
       } else if (!strcmp(THP_MODEL, "HTU21")) {
-        if (checkHTU21DStatus()) {
+        if (thpValid) {
           message.replace(F("{TEXT_TEMPERATURE}"), String(TEXT_TEMPERATURE));
           message.replace(F("{TEXT_HUMIDITY}"), String(TEXT_HUMIDITY));
           message.replace(F("{TEXT_DEWPOINT}"), String(TEXT_DEWPOINT));
 
           message.replace(F("{Temperature}"), String(int(currentTemperature)));
-          message.replace(F("{TEXT_PRESSURE}: {Pressure} hPa"), "");
+          message.replace(F("{TEXT_PRESSURE}: <span id='val-press'>{Pressure}</span> hPa"), "");
           message.replace(F("{Humidity}"), String(int(currentHumidity)));
-          message.replace(F("{Dewpoint}"), String(int(pow((currentHumidity) / 100, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112)));
+          message.replace(F("{Dewpoint}"), String(currentHumidity > 0 ? int(pow((currentHumidity) / 100.0, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112) : 0));
         } else {
-          message.replace(F("{TEXT_TEMPERATURE}: {Temperature} °C"), "");
-          message.replace(F("{TEXT_HUMIDITY}: {Humidity} %"), "");
-          message.replace(F("{TEXT_PRESSURE}: {Pressure} hPa"), "");
-          message.replace(F("{TEXT_DEWPOINT}: {Dewpoint} °C"), "");
+          message.replace(F("{TEXT_TEMPERATURE}: <span id='val-temp'>{Temperature}</span> °C"), "");
+          message.replace(F("{TEXT_HUMIDITY}: <span id='val-humi'>{Humidity}</span> &#37;"), "");
+          message.replace(F("{TEXT_PRESSURE}: <span id='val-press'>{Pressure}</span> hPa"), "");
+          message.replace(F("{TEXT_DEWPOINT}: <span id='val-dew'>{Dewpoint}</span> °C"), "");
         }
       } else if (!strcmp(THP_MODEL, "DHT22")) {
-        if (checkDHT22Status()) {
+        if (thpValid) {
           message.replace(F("{TEXT_TEMPERATURE}"), String(TEXT_TEMPERATURE));
           message.replace(F("{TEXT_HUMIDITY}"), String(TEXT_HUMIDITY));
           message.replace(F("{TEXT_DEWPOINT}"), String(TEXT_DEWPOINT));
 
           message.replace(F("{Temperature}"), String(int(currentTemperature)));
-          message.replace(F("{TEXT_PRESSURE}: {Pressure} hPa"), "");
+          message.replace(F("{TEXT_PRESSURE}: <span id='val-press'>{Pressure}</span> hPa"), "");
           message.replace(F("{Humidity}"), String(int(currentHumidity)));
-          message.replace(F("{Dewpoint}"), String(int(pow((currentHumidity) / 100, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112)));
+          message.replace(F("{Dewpoint}"), String(currentHumidity > 0 ? int(pow((currentHumidity) / 100.0, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112) : 0));
         } else {
-          message.replace(F("{TEXT_TEMPERATURE}: {Temperature} °C"), "");
-          message.replace(F("{TEXT_HUMIDITY}: {Humidity} %"), "");
-          message.replace(F("{TEXT_PRESSURE}: {Pressure} hPa"), "");
-          message.replace(F("{TEXT_DEWPOINT}: {Dewpoint} °C"), "");
+          message.replace(F("{TEXT_TEMPERATURE}: <span id='val-temp'>{Temperature}</span> °C"), "");
+          message.replace(F("{TEXT_HUMIDITY}: <span id='val-humi'>{Humidity}</span> &#37;"), "");
+          message.replace(F("{TEXT_PRESSURE}: <span id='val-press'>{Pressure}</span> hPa"), "");
+          message.replace(F("{TEXT_DEWPOINT}: <span id='val-dew'>{Dewpoint}</span> °C"), "");
         }
       } else if (!strcmp(THP_MODEL, "BMP280")) {
-        if (checkBmpStatus()) {
+        if (thpValid) {
           message.replace(F("{TEXT_TEMPERATURE}"), String(TEXT_TEMPERATURE));
           message.replace(F("{TEXT_PRESSURE}"), String(TEXT_PRESSURE));
 
           message.replace(F("{Temperature}"), String(int(currentTemperature)));
           message.replace(F("{Pressure}"), String(int(currentPressure)));
-          message.replace(F("{TEXT_HUMIDITY}: {Humidity} %"), "");
-          message.replace(F("{TEXT_DEWPOINT}: {Pressure} °C"), "");
+          message.replace(F("{TEXT_HUMIDITY}: <span id='val-humi'>{Humidity}</span> &#37;"), "");
+          message.replace(F("{TEXT_DEWPOINT}: <span id='val-dew'>{Dewpoint}</span> °C"), "");
         } else {
-          message.replace(F("{TEXT_TEMPERATURE}: {Temperature} °C"), "");
-          message.replace(F("{TEXT_HUMIDITY}: {Humidity} %"), "");
-          message.replace(F("{TEXT_PRESSURE}: {Pressure} hPa"), "");
-          message.replace(F("{TEXT_DEWPOINT}: {Dewpoint} °C"), "");
+          message.replace(F("{TEXT_TEMPERATURE}: <span id='val-temp'>{Temperature}</span> °C"), "");
+          message.replace(F("{TEXT_HUMIDITY}: <span id='val-humi'>{Humidity}</span> &#37;"), "");
+          message.replace(F("{TEXT_PRESSURE}: <span id='val-press'>{Pressure}</span> hPa"), "");
+          message.replace(F("{TEXT_DEWPOINT}: <span id='val-dew'>{Dewpoint}</span> °C"), "");
         }
       } else if (!strcmp(THP_MODEL, "SHT1x")) {
-        if (checkSHT1xStatus()) {
+        if (thpValid) {
           message.replace(F("{TEXT_TEMPERATURE}"), String(TEXT_TEMPERATURE));
           message.replace(F("{TEXT_HUMIDITY}"), String(TEXT_HUMIDITY));
           message.replace(F("{TEXT_DEWPOINT}"), String(TEXT_DEWPOINT));
 
           message.replace(F("{Temperature}"), String(int(currentTemperature)));
-          message.replace(F("{TEXT_PRESSURE}: {Pressure} hPa"), "");
-          message.replace(F("{Humidity}"), String(float(currentHumidity)));
-          message.replace(F("{Dewpoint}"), String(int(pow((currentHumidity) / 100, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112)));
+          message.replace(F("{TEXT_PRESSURE}: <span id='val-press'>{Pressure}</span> hPa"), "");
+          message.replace(F("{Humidity}"), String(int(currentHumidity)));
+          message.replace(F("{Dewpoint}"), String(currentHumidity > 0 ? int(pow((currentHumidity) / 100.0, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112) : 0));
         } else {
-          message.replace(F("{TEXT_TEMPERATURE}: {Temperature} °C"), "");
-          message.replace(F("{TEXT_HUMIDITY}: {Humidity} %"), "");
-          message.replace(F("{TEXT_PRESSURE}: {Pressure} hPa"), "");
-          message.replace(F("{TEXT_DEWPOINT}: {Dewpoint} °C"), "");
+          message.replace(F("{TEXT_TEMPERATURE}: <span id='val-temp'>{Temperature}</span> °C"), "");
+          message.replace(F("{TEXT_HUMIDITY}: <span id='val-humi'>{Humidity}</span> &#37;"), "");
+          message.replace(F("{TEXT_PRESSURE}: <span id='val-press'>{Pressure}</span> hPa"), "");
+          message.replace(F("{TEXT_DEWPOINT}: <span id='val-dew'>{Dewpoint}</span> °C"), "");
+        }
+      } else if (!strcmp(THP_MODEL, "DS18B20")) {
+        if (thpValid) {
+          message.replace(F("{TEXT_TEMPERATURE}"), String(TEXT_TEMPERATURE));
+          message.replace(F("{Temperature}"), String(int(currentTemperature)));
+          message.replace(F("{TEXT_HUMIDITY}: <span id='val-humi'>{Humidity}</span> &#37;"), "");
+          message.replace(F("{TEXT_PRESSURE}: <span id='val-press'>{Pressure}</span> hPa"), "");
+          message.replace(F("{TEXT_DEWPOINT}: <span id='val-dew'>{Dewpoint}</span> °C"), "");
+        } else {
+          message.replace(F("{TEXT_TEMPERATURE}: <span id='val-temp'>{Temperature}</span> °C"), "");
+          message.replace(F("{TEXT_HUMIDITY}: <span id='val-humi'>{Humidity}</span> &#37;"), "");
+          message.replace(F("{TEXT_PRESSURE}: <span id='val-press'>{Pressure}</span> hPa"), "");
+          message.replace(F("{TEXT_DEWPOINT}: <span id='val-dew'>{Dewpoint}</span> °C"), "");
         }
       }
 
@@ -190,39 +198,39 @@ static String handle_root_processor(const String& var)
       if (DISPLAY_PM1) {
         message.replace(F("{averagePM1}"), String(averagePM1));
       } else {
-        message.replace(F("PM1: {averagePM1} µg/m³"), "");
+        message.replace(F("PM1: <span id='val-pm1'>{averagePM1}</span> µg/m³"), "");
       }
 
       if (averagePM25 <= 10) {
-        message.replace(F("{colorAveragePM25}"), F("<font color='#61EEE4'>"));
+        message.replace(F("{colorAveragePM25}"), F("<span id='val-pm25' style='color:#61EEE4'>"));
       } else if (averagePM25 > 10 && averagePM25 <= 20) {
-        message.replace(F("{colorAveragePM25}"), F("<font color='#5BCAAA'>"));
+        message.replace(F("{colorAveragePM25}"), F("<span id='val-pm25' style='color:#5BCAAA'>"));
       } else if (averagePM25 > 20 && averagePM25 <= 25) {
-        message.replace(F("{colorAveragePM25}"), F("<font color='#EEE25D'>"));
+        message.replace(F("{colorAveragePM25}"), F("<span id='val-pm25' style='color:#EEE25D'>"));
       } else if (averagePM25 > 25 && averagePM25 <= 50) {
-        message.replace(F("{colorAveragePM25}"), F("<font color='#F95459'>"));
+        message.replace(F("{colorAveragePM25}"), F("<span id='val-pm25' style='color:#F95459'>"));
       } else if (averagePM25 > 50) {
-        message.replace(F("{colorAveragePM25}"), F("<font color='#920736'>"));
+        message.replace(F("{colorAveragePM25}"), F("<span id='val-pm25' style='color:#920736'>"));
       } else {
-        message.replace(F("{colorAveragePM25}"), F("<font>"));
+        message.replace(F("{colorAveragePM25}"), F("<span id='val-pm25'>"));
       }
 
-      message.replace(F("{averagePM25}"), String(averagePM25) + F("</font>"));
+      message.replace(F("{averagePM25}"), String(averagePM25) + F("</span>"));
 
       if (averagePM10 <= 20) {
-        message.replace(F("{colorAveragePM10}"), F("<font color='#61EEE4'>"));
+        message.replace(F("{colorAveragePM10}"), F("<span id='val-pm10' style='color:#61EEE4'>"));
       } else if (averagePM10 > 20 && averagePM10 <= 35) {
-        message.replace(F("{colorAveragePM10}"), F("<font color='#5BCAAA'>"));
+        message.replace(F("{colorAveragePM10}"), F("<span id='val-pm10' style='color:#5BCAAA'>"));
       } else if (averagePM10 > 35 && averagePM10 <= 50) {
-        message.replace(F("{colorAveragePM10}"), F("<font color='#EEE25D'>"));
+        message.replace(F("{colorAveragePM10}"), F("<span id='val-pm10' style='color:#EEE25D'>"));
       } else if (averagePM10 > 50 && averagePM10 <= 100) {
-        message.replace(F("{colorAveragePM10}"), F("<font color='#F95459'>"));
+        message.replace(F("{colorAveragePM10}"), F("<span id='val-pm10' style='color:#F95459'>"));
       } else if (averagePM10 > 100) {
-        message.replace(F("{colorAveragePM10}"), F("<font color='#920736'>"));
+        message.replace(F("{colorAveragePM10}"), F("<span id='val-pm10' style='color:#920736'>"));
       } else {
-        message.replace(F("{colorAveragePM10}"), F("<font>"));
+        message.replace(F("{colorAveragePM10}"), F("<span id='val-pm10'>"));
       }
-      message.replace(F("{averagePM10}"), String(averagePM10) + F("</font>"));
+      message.replace(F("{averagePM10}"), String(averagePM10) + F("</span>"));
     }
   } else {
     if (var == F("{WEB_ROOT_PAGE_MEASUREMENTS_AIR}")) {
@@ -230,38 +238,29 @@ static String handle_root_processor(const String& var)
     }
   }
 
-  if (AIRMONITOR_GRAPH_ON) {
-    if (var == F("{WEB_ROOT_PAGE_AIRMONITOR_GRAPH}")) {
-      message += String(WEB_ROOT_PAGE_AIRMONITOR_GRAPH);
-      message.replace(F("{LATITUDE}"), String(LATITUDE));
-      message.replace(F("{LONGITUDE}"), String(LONGITUDE));
-    }
-  } else {
-    if (var == F("{WEB_ROOT_PAGE_AIRMONITOR_GRAPH}")) {
-      message += "";
-    }
-  }
-  
-  if (LUFTDATEN_GRAPH_ON) {
-      if (var == F("{WEB_ROOT_PAGE_LUFTDATEN_GRAPH}")) {
-          message += String(WEB_ROOT_PAGE_LUFTDATEN_GRAPH);
-          message.replace(F("{NODE_LUFTDATEN_ID}"), String(LUFTDATEN_APIID));
+  if (var == F("{WEB_ROOT_PAGE_LUFTDATEN_GRAPH}")) {
+    if (LUFTDATEN_GRAPH_ON) {
+      if (LUFTDATEN_APIID > 0 && strcmp(DUST_MODEL, "Non") != 0) {
+        String pmGraph = FPSTR(WEB_ROOT_PAGE_LUFTDATEN_PM_GRAPH);
+        pmGraph.replace(F("{NODE_LUFTDATEN_ID}"), String(LUFTDATEN_APIID));
+        message += pmGraph;
       }
-  } else {
-    if (var == F("{WEB_ROOT_PAGE_LUFTDATEN_GRAPH}")) {
-      message += "";
-    }
-  }
+      if (LUFTDATEN_THP_APIID > 0 && strcmp(THP_MODEL, "Non") != 0) {
+        String tempGraph = FPSTR(WEB_ROOT_PAGE_LUFTDATEN_TEMP_GRAPH);
+        tempGraph.replace(F("{NODE_LUFTDATEN_THP_ID}"), String(LUFTDATEN_THP_APIID));
+        message += tempGraph;
 
-  if (THINGSPEAK_GRAPH_ON) {
-    if (var == F("{WEB_ROOT_PAGE_THINGSPEAK_GRAPH}")) {
-      message += String(WEB_ROOT_PAGE_THINGSPEAK_GRAPH);
-      message.replace(F("{THINGSPEAK_CHANNEL_ID}"), String(THINGSPEAK_CHANNEL_ID));
-      message.replace(F("{THINGSPEAK_READ_API_KEY}"), String(THINGSPEAK_READ_API_KEY));
-    }
-  } else {
-    if (var == F("{WEB_ROOT_PAGE_THINGSPEAK_GRAPH}")) {
-      message += "";
+        if (!strcmp(THP_MODEL, "BME280") || !strcmp(THP_MODEL, "HTU21") || !strcmp(THP_MODEL, "DHT22") || !strcmp(THP_MODEL, "SHT1x")) {
+          String humiGraph = FPSTR(WEB_ROOT_PAGE_LUFTDATEN_HUMI_GRAPH);
+          humiGraph.replace(F("{NODE_LUFTDATEN_THP_ID}"), String(LUFTDATEN_THP_APIID));
+          message += humiGraph;
+        }
+        if (!strcmp(THP_MODEL, "BME280") || !strcmp(THP_MODEL, "BMP280")) {
+          String pressGraph = FPSTR(WEB_ROOT_PAGE_LUFTDATEN_PRESS_GRAPH);
+          pressGraph.replace(F("{NODE_LUFTDATEN_THP_ID}"), String(LUFTDATEN_THP_APIID));
+          message += pressGraph;
+        }
+      }
     }
   }
 
@@ -574,8 +573,33 @@ static String _addLanguageSelect(const String &key, const String &value) {
 static String _escapeString (const String &value) {
   String trimmed = value;
   trimmed.trim();
+  trimmed.replace(F("&"), F("&amp;"));
+  trimmed.replace(F("<"), F("&lt;"));
+  trimmed.replace(F(">"), F("&gt;"));
+  trimmed.replace(F("\""), F("&quot;"));
   trimmed.replace(F("'"), F("&#39;"));
   return trimmed;
+}
+
+static bool _isSameOriginRequest(AsyncWebServerRequest *request) {
+  if (request->hasHeader("Sec-Fetch-Site")) {
+    String fetchSite = request->getHeader("Sec-Fetch-Site")->value();
+    if (fetchSite == F("cross-site")) {
+      return false;
+    }
+  }
+  if (request->hasHeader("Origin")) {
+    String origin = request->getHeader("Origin")->value();
+    String host = request->host();
+    if (origin != F("null") && host.length() > 0) {
+      String expectedHttp = F("http://") + host;
+      String expectedHttps = F("https://") + host;
+      if (origin != expectedHttp && origin != expectedHttps) {
+        return false;
+      }
+    }
+  }
+  return true;
 }
 
 static String _addTextInput(const String &key, const String &value, const String &postfix = "") {
@@ -597,7 +621,8 @@ static String _addMQTTTextInput(const String &key, const String &value, const St
 static String _addPasswdInput(const String &key, const String &value, const String &postfix = "") {
   String input = FPSTR(WEB_CONFIG_PAGE_PASSWDINPUT);
   input.replace(F("{key}"), key);
-  input.replace(F("{value}"), _escapeString(value));
+  input.replace(F("{value}"), "");
+  input.replace(F("{placeholder}"), value.length() > 0 ? F("********") : F(""));
   input.replace(F("{postfix}"), postfix);
   return input;
 }
@@ -723,6 +748,10 @@ static String handle_config_processor(const String& var)
 
 //void handle_config() {
 static void handle_config(AsyncWebServerRequest *request) {
+  if (CONFIG_AUTH == true) {
+    if (!request->authenticate(CONFIG_USERNAME, CONFIG_PASSWORD))
+      return request->requestAuthentication();
+  }
   if (DEBUG) {
     Serial.print(F("sizeof(WEB_CONFIG_PAGE_ALL): "));
     Serial.println(sizeof(WEB_CONFIG_PAGE_ALL)); // sizeof(WEB_CONFIG_PAGE_ALL): ~3282
@@ -779,7 +808,7 @@ static String handle_config_device_processor(const String& var)
 
   if (var == F("{device_name}")) {
     if (DEVICENAME_AUTO) {
-      message += String(device_name);
+      message += _escapeString(String(device_name));
     } else {
       message += (_addTextInput(F("DEVICENAME"), DEVICENAME));
     }
@@ -839,7 +868,7 @@ static String handle_config_device_processor(const String& var)
     message += (_addDUST_MODELSelect(F("DUST_MODEL"), DUST_MODEL));
   }
 
-  if (var == F("{WEB_CONFIG_DEVICE_PAGE_FIRST_TH")) {
+  if (var == F("{DEV_FIRST_THP_PINS}")) {
     if (strcmp(THP_MODEL, "Non")) {
       message += String(WEB_CONFIG_DEVICE_PAGE_FIRST_THP_PINS);
     } else {
@@ -874,45 +903,8 @@ static String handle_config_device_processor(const String& var)
     }
   }
 
-  // SECOND_THP CONFIG
-  /*
-  if (var == F("{WEB_CONFIG_DEVICE_PAGE_SECOND_T")) {
-    if (strcmp(THP_MODEL, "Non")) {
-      message += String(WEB_CONFIG_DEVICE_PAGE_SECOND_THP_PINS);
-    } else {
-      message += ("");
-    }
-  }
-  if (var == F("{TEXT_SECOND_THP}")) {
-    message += String(TEXT_SECOND_THP);
-  }
-  if (var == F("{SECOND_THP}")) {
-    message += (_addBoolSelect("SECOND_THP", SECOND_THP));
-  }
-  
-  if (SECOND_THP) {	
-   if (var == F("{SECOND_THP_PINS_CONFIG}")) {
-      message += String(WEB_CONFIG_DEVICE_PAGE_SECOND_THP_PINS_CONFIG);
-    }
-  if (var == F("{TEXT_SECOND_THP_SDA_SCL}")) {
-    message += String(TEXT_SECOND_THP_SDA_SCL);
-  }
-  if (var == F("{TEXT_SECOND_THP_SDA}")) {
-    message += String(TEXT_SECOND_THP_SDA);
-  }
-  if (var == F("{SECOND_THP_SDA}")) {
-    message += (_add_SECOND_THP_SDA_SCL_Select(F("CONFIG_SECOND_THP_SDA"), CONFIG_SECOND_THP_SDA));
-  }
-  if (var == F("{TEXT_SECOND_THP_SCL}")) {
-    message += String(TEXT_SECOND_THP_SCL);
-  }
-  if (var == F("{SECOND_THP_SCL}")) {
-    message += (_add_SECOND_THP_SDA_SCL_Select(F("CONFIG_SECOND_THP_SCL"), CONFIG_SECOND_THP_SCL));
-  }	
-}
-*/
 
-  if (var == F("{WEB_CONFIG_DEVICE_PAGE_DUST_PIN")) {
+  if (var == F("{DEV_DUST_PINS}")) {
 	 if (strcmp(DUST_MODEL, "Non")) {
       message += String(WEB_CONFIG_DEVICE_PAGE_DUST_PINS);
     } else {
@@ -1076,7 +1068,7 @@ static String handle_config_device_processor(const String& var)
   }
   
   if (HOMEKIT_SUPPORT == true and String(homekit_is_paired()) == "1") {
-  if (var == F("{WEB_CONFIG_DEVICE_HOMEKIT_RESET")) {
+  if (var == F("{DEV_HK_RESET_PAIR}")) {
     message += String(WEB_CONFIG_DEVICE_HOMEKIT_RESET_PAIR);
   }
   if (var == F("{TEXT_HOMEKIT_IS_PAIRED}")) {
@@ -1337,7 +1329,13 @@ static String handle_config_services_processor(const String& var)
     message += String(TEXT_LUFTDATEN_GRAPH_ON);
   }
   if (var == F("{LUFTDATEN_GRAPH_ON}")) {
-      message += (_addBoolSelect(F("LUFTDATEN_GRAPH_ON"), LUFTDATEN_GRAPH_ON));
+    message += (_addBoolSelect(F("LUFTDATEN_GRAPH_ON"), LUFTDATEN_GRAPH_ON));
+  }
+  if (var == F("{LUFTDATEN_APIID}")) {
+    message += (_addIntInput(F("LUFTDATEN_APIID"), LUFTDATEN_APIID));
+  }
+  if (var == F("{LUFTDATEN_THP_APIID}")) {
+    message += (_addIntInput(F("LUFTDATEN_THP_APIID"), LUFTDATEN_THP_APIID));
   }
   
   if (var == F("{TEXT_AQIECOSENDING}")) {
@@ -1606,7 +1604,7 @@ static String handle_config_services_processor(const String& var)
     if (var == F("{MQTT_DEVICENAME_IN_TOPIC}")) {
     message += (_addBoolSelect(F("MQTT_DEVICENAME_IN_TOPIC"), MQTT_DEVICENAME_IN_TOPIC));
     }
-    if (var == F("{TEXT_MQTT_SLASH_AT_THE_BEGINNIN")) {
+    if (var == F("{TEXT_MQTT_SLASH_BEGIN}")) {
     message += (TEXT_MQTT_SLASH_AT_THE_BEGINNING);
     }
     if (var == F("{MQTT_SLASH_AT_THE_BEGINNING}")) {
@@ -1743,7 +1741,7 @@ static String handle_adv_mqtt_config_processor(const String& var)
   if (var == F("{MQTT_DEVICENAME_IN_TOPIC}")) {
     message += (_addBoolSelect(F("MQTT_DEVICENAME_IN_TOPIC"), MQTT_DEVICENAME_IN_TOPIC));
   }
-  if (var == F("{TEXT_MQTT_SLASH_AT_THE_BEGINNIN")) {
+  if (var == F("{TEXT_MQTT_SLASH_BEGIN}")) {
     message += String(TEXT_MQTT_SLASH_AT_THE_BEGINNING);
   }
   if (var == F("{MQTT_SLASH_AT_THE_BEGINNING}")) {
@@ -1757,7 +1755,7 @@ static String handle_adv_mqtt_config_processor(const String& var)
   }
 
  if(MQTT_ON){
-  if (var == F("{WEB_CONFIG_ADV_MQTT_PAGE_CONFIG}%")) {
+  if (var == F("{ADV_MQTT_PAGE_CFG}")) {
 	  /*
     if (!MQTT_SLASH_AT_THE_BEGINNING && MQTT_SLASH_AT_THE_END) {
       message += String(WEB_CONFIG_ADV_MQTT_PAGE_CONFIG1);
@@ -1942,7 +1940,7 @@ static void handle_adv_mqtt_config(AsyncWebServerRequest *request) {
   message.replace(F("{TEXT_MQTT_DEVICENAME_IN_TOPIC}"), (TEXT_MQTT_DEVICENAME_IN_TOPIC));
   message.replace(F("{MQTT_DEVICENAME_IN_TOPIC}"), _addBoolSelect("MQTT_DEVICENAME_IN_TOPIC", MQTT_DEVICENAME_IN_TOPIC));
 
-  message.replace(F("{TEXT_MQTT_SLASH_AT_THE_BEGINNING}"), (TEXT_MQTT_SLASH_AT_THE_BEGINNING));
+  message.replace(F("{TEXT_MQTT_SLASH_BEGIN}"), (TEXT_MQTT_SLASH_AT_THE_BEGINNING));
   message.replace(F("{MQTT_SLASH_AT_THE_BEGINNING}"), _addBoolSelect("MQTT_SLASH_AT_THE_BEGINNING", MQTT_SLASH_AT_THE_BEGINNING));
 
   message.replace(F("{TEXT_MQTT_SLASH_AT_THE_END}"), (TEXT_MQTT_SLASH_AT_THE_END));
@@ -1969,9 +1967,8 @@ static void handle_adv_mqtt_config(AsyncWebServerRequest *request) {
   }
 
   if (strcmp(THP_MODEL, "Non")) {
-    takeTHPMeasurements();
     if (!strcmp(THP_MODEL, "BME280")) {
-      if (checkBmeStatus() == true) {
+      if (thpValid) {
         message.replace(F("{MQTT_TEMP}"), String(int(currentTemperature)));
         message.replace(F("{MQTT_TOPIC_TEMP}"), _addMQTTTextInput("MQTT_TOPIC_TEMP", MQTT_TOPIC_TEMP));
 
@@ -2001,7 +1998,7 @@ static void handle_adv_mqtt_config(AsyncWebServerRequest *request) {
     }
 
     if (!strcmp(THP_MODEL, "BMP280")) {
-      if (checkBmpStatus() == true) {
+      if (thpValid) {
         message.replace(F("{MQTT_TEMP}"), String(int(currentTemperature)));
         message.replace(F("{MQTT_TOPIC_TEMP}"), _addMQTTTextInput("MQTT_TOPIC_TEMP", MQTT_TOPIC_TEMP));
 
@@ -2034,7 +2031,7 @@ static void handle_adv_mqtt_config(AsyncWebServerRequest *request) {
     }
 
     if (!strcmp(THP_MODEL, "HTU21")) {
-      if (checkHTU21DStatus() == true) {
+      if (thpValid) {
         message.replace(F("{MQTT_TEMP}"), String(int(currentTemperature)));
         message.replace(F("{MQTT_TOPIC_TEMP}"), _addMQTTTextInput("MQTT_TOPIC_TEMP", MQTT_TOPIC_TEMP));
 
@@ -2067,7 +2064,7 @@ static void handle_adv_mqtt_config(AsyncWebServerRequest *request) {
     }
 
     if (!strcmp(THP_MODEL, "DHT22")) {
-      if (checkDHT22Status() == true) {
+      if (thpValid) {
         message.replace(F("{MQTT_TEMP}"), String(int(currentTemperature)));
         message.replace(F("{MQTT_TOPIC_TEMP}"), _addMQTTTextInput("MQTT_TOPIC_TEMP", MQTT_TOPIC_TEMP));
 
@@ -2100,7 +2097,7 @@ static void handle_adv_mqtt_config(AsyncWebServerRequest *request) {
     }
 
     if (!strcmp(THP_MODEL, "SHT1x")) {
-      if (checkDHT22Status() == true) {
+      if (thpValid) {
         message.replace(F("{MQTT_TEMP}"), String(int(currentTemperature)));
         message.replace(F("{MQTT_TOPIC_TEMP}"), _addMQTTTextInput("MQTT_TOPIC_TEMP", MQTT_TOPIC_TEMP));
 
@@ -2132,7 +2129,7 @@ static void handle_adv_mqtt_config(AsyncWebServerRequest *request) {
       }
     }
     if (!strcmp(THP_MODEL, "DS18B20")) {
-      if (checkDS18B20Status()) {
+      if (thpValid) {
 
         message.replace(F("{MQTT_TEMP}"), String(int(currentTemperature)));
         message.replace(F("{MQTT_TOPIC_TEMP}"), _addMQTTTextInput("MQTT_TOPIC_TEMP", MQTT_TOPIC_TEMP));
@@ -2270,7 +2267,13 @@ static void _set_language() {
 }
 
 static void _parseAsCString(char* dest, String value, int CStringSize = 255) {
-  strncpy(dest, value.c_str(), CStringSize);
+  if (CStringSize <= 0) {
+    return;
+  }
+  value.replace("\r", "");
+  value.replace("\n", "");
+  strncpy(dest, value.c_str(), CStringSize - 1);
+  dest[CStringSize - 1] = '\0';
 }
 
 /*
@@ -2285,68 +2288,64 @@ static void _parseAsCString(char* dest, String value, int CStringSize = 255) {
 
 //void handle_config_device_post() {
 static void handle_config_device_save(AsyncWebServerRequest *request) {
+  if (CONFIG_AUTH == true) {
+    if (!request->authenticate(CONFIG_USERNAME, CONFIG_PASSWORD))
+      return request->requestAuthentication();
+  }
+  if (!_isSameOriginRequest(request)) {
+    request->send(403, "text/plain", "Forbidden");
+    return;
+  }
   unsigned char need_update = 0;
-  // REMEMBER TO ADD/EDIT KEYS IN config.h AND spiffs.cpp!!
-  /*
-    int paramsNr = request->params();
-    if (DEBUG) {
-    for(int i=0;i<paramsNr;i++){
 
-     AsyncWebParameter* p = request->getParam(i);
-
-     Serial.print(("Param name: "));
-     Serial.println(p->name());
-
-     Serial.print(("Param value: "));
-     Serial.println(p->value());
-
-     Serial.println(("------"));
-    }
-    }
-	*/
-
-  if (request->hasParam("DEVICENAME_AUTO")) {
-    DEVICENAME_AUTO = _parseAsBool(request->getParam("DEVICENAME_AUTO")->value());
+  if (request->hasParam("DEVICENAME_AUTO", true)) {
+    DEVICENAME_AUTO = _parseAsBool(request->getParam("DEVICENAME_AUTO", true)->value());
   }
 
-  if (request->hasParam("DEVICENAME")) {
-    _parseAsCString(DEVICENAME, request->getParam("DEVICENAME")->value(), 32);
+  if (request->hasParam("DEVICENAME", true)) {
+    _parseAsCString(DEVICENAME, request->getParam("DEVICENAME", true)->value(), sizeof(DEVICENAME));
   }
 
-  if (request->hasParam("DISPLAY_PM1")) {
-    DISPLAY_PM1 = _parseAsBool(request->getParam("DISPLAY_PM1")->value());
+  if (request->hasParam("DISPLAY_PM1", true)) {
+    DISPLAY_PM1 = _parseAsBool(request->getParam("DISPLAY_PM1", true)->value());
   }
 
-  if (request->hasParam("LANGUAGE")) {
-    _parseAsCString(LANGUAGE, request->getParam("LANGUAGE")->value(), 12);
+  if (request->hasParam("LANGUAGE", true)) {
+    _parseAsCString(LANGUAGE, request->getParam("LANGUAGE", true)->value(), sizeof(LANGUAGE));
     _set_language();
   }
   
-  if (request->hasParam("LATITUDE")) {
-    _parseAsCString(LATITUDE, request->getParam("LATITUDE")->value(), 16);
+  if (request->hasParam("LATITUDE", true)) {
+    String latVal = request->getParam("LATITUDE", true)->value();
+    latVal.replace(",", ".");
+    _parseAsCString(LATITUDE, latVal, sizeof(LATITUDE));
   }
 
-  if (request->hasParam("LONGITUDE")) {
-    _parseAsCString(LONGITUDE, request->getParam("LONGITUDE")->value(), 16);
+  if (request->hasParam("LONGITUDE", true)) {
+    String lonVal = request->getParam("LONGITUDE", true)->value();
+    lonVal.replace(",", ".");
+    _parseAsCString(LONGITUDE, lonVal, sizeof(LONGITUDE));
   }
   
-  if (request->hasParam("MYALTITUDE")) {
-    MYALTITUDE = (request->getParam("MYALTITUDE")->value()).toInt();
+  if (request->hasParam("MYALTITUDE", true)) {
+    MYALTITUDE = (request->getParam("MYALTITUDE", true)->value()).toInt();
   }
 
   char oldTHP_MODEL[32];
-  strcpy(oldTHP_MODEL, THP_MODEL);
-  if (request->hasParam("THP_MODEL")) {
-    _parseAsCString(THP_MODEL, request->getParam("THP_MODEL")->value(), 12);
+  strncpy(oldTHP_MODEL, THP_MODEL, sizeof(oldTHP_MODEL) - 1);
+  oldTHP_MODEL[sizeof(oldTHP_MODEL) - 1] = '\0';
+  if (request->hasParam("THP_MODEL", true)) {
+    _parseAsCString(THP_MODEL, request->getParam("THP_MODEL", true)->value(), sizeof(THP_MODEL));
   }
   if (strcmp(THP_MODEL, oldTHP_MODEL) and !strcmp(THP_MODEL, "BME280-SparkFun")) {
     need_update = 1;
   }
 
   char oldDUST_MODEL[32];
-  strcpy(oldDUST_MODEL, DUST_MODEL);
-  if (request->hasParam("DUST_MODEL")) {
-    _parseAsCString(DUST_MODEL, request->getParam("DUST_MODEL")->value(), 12);
+  strncpy(oldDUST_MODEL, DUST_MODEL, sizeof(oldDUST_MODEL) - 1);
+  oldDUST_MODEL[sizeof(oldDUST_MODEL) - 1] = '\0';
+  if (request->hasParam("DUST_MODEL", true)) {
+    _parseAsCString(DUST_MODEL, request->getParam("DUST_MODEL", true)->value(), sizeof(DUST_MODEL));
   }
 
   // DUST Sensor config - START
@@ -2403,69 +2402,80 @@ static void handle_config_device_save(AsyncWebServerRequest *request) {
   }
   // DUST Sensor config - END
 
-  if (request->hasParam("CONFIG_FIRST_THP_SDA")) {
-    _parseAsCString(CONFIG_FIRST_THP_SDA, request->getParam("CONFIG_FIRST_THP_SDA")->value(), 4);
-	
+  if (request->hasParam("CONFIG_FIRST_THP_SDA", true)) {
+    _parseAsCString(CONFIG_FIRST_THP_SDA, request->getParam("CONFIG_FIRST_THP_SDA", true)->value(), sizeof(CONFIG_FIRST_THP_SDA));
   }
-  if (request->hasParam("CONFIG_FIRST_THP_SCL")) {
-      _parseAsCString(CONFIG_FIRST_THP_SCL, request->getParam("CONFIG_FIRST_THP_SCL")->value(), 4);
-  }
-  
-  if (request->hasParam("SECOND_THP")) {
-    SECOND_THP = _parseAsBool(request->getParam("SECOND_THP")->value());
+  if (request->hasParam("CONFIG_FIRST_THP_SCL", true)) {
+    _parseAsCString(CONFIG_FIRST_THP_SCL, request->getParam("CONFIG_FIRST_THP_SCL", true)->value(), sizeof(CONFIG_FIRST_THP_SCL));
   }
   
-  if (request->hasParam("CONFIG_SECOND_THP_SDA")) {
-      _parseAsCString(CONFIG_SECOND_THP_SDA, request->getParam("CONFIG_SECOND_THP_SDA")->value(), 4);
+  if (request->hasParam("SECOND_THP", true)) {
+    SECOND_THP = _parseAsBool(request->getParam("SECOND_THP", true)->value());
   }
-  if (request->hasParam("CONFIG_SECOND_THP_SCL")) {
-      _parseAsCString(CONFIG_SECOND_THP_SCL, request->getParam("CONFIG_SECOND_THP_SCL")->value(), 4);
+  
+  if (request->hasParam("CONFIG_SECOND_THP_SDA", true)) {
+    _parseAsCString(CONFIG_SECOND_THP_SDA, request->getParam("CONFIG_SECOND_THP_SDA", true)->value(), sizeof(CONFIG_SECOND_THP_SDA));
   }
-
-  if (request->hasParam("FREQUENTMEASUREMENT")) {
-    FREQUENTMEASUREMENT = _parseAsBool(request->getParam("FREQUENTMEASUREMENT")->value());
-  }
-
-  if (request->hasParam("DUST_TIME")) {
-    DUST_TIME = (request->getParam("DUST_TIME")->value()).toInt();
+  if (request->hasParam("CONFIG_SECOND_THP_SCL", true)) {
+    _parseAsCString(CONFIG_SECOND_THP_SCL, request->getParam("CONFIG_SECOND_THP_SCL", true)->value(), sizeof(CONFIG_SECOND_THP_SCL));
   }
 
-  if (request->hasParam("NUMBEROFMEASUREMENTS")) {
-    NUMBEROFMEASUREMENTS = (request->getParam("NUMBEROFMEASUREMENTS")->value()).toInt();
+  if (request->hasParam("CONFIG_DUST_TX", true)) {
+    _parseAsCString(CONFIG_DUST_TX, request->getParam("CONFIG_DUST_TX", true)->value(), sizeof(CONFIG_DUST_TX));
+  }
+  if (request->hasParam("CONFIG_DUST_RX", true)) {
+    _parseAsCString(CONFIG_DUST_RX, request->getParam("CONFIG_DUST_RX", true)->value(), sizeof(CONFIG_DUST_RX));
   }
 
-  if (request->hasParam("DEEPSLEEP_ON")) {
+  if (request->hasParam("FREQUENTMEASUREMENT", true)) {
+    FREQUENTMEASUREMENT = _parseAsBool(request->getParam("FREQUENTMEASUREMENT", true)->value());
+  }
+
+  if (request->hasParam("DUST_TIME", true)) {
+    int dustTimeVal = (request->getParam("DUST_TIME", true)->value()).toInt();
+    DUST_TIME = dustTimeVal < 1 ? 1 : (dustTimeVal > 255 ? 255 : dustTimeVal);
+  }
+
+  if (request->hasParam("NUMBEROFMEASUREMENTS", true)) {
+    int numVal = (request->getParam("NUMBEROFMEASUREMENTS", true)->value()).toInt();
+    NUMBEROFMEASUREMENTS = numVal < 1 ? 1 : (numVal > MAX_PM_MEASUREMENTS ? MAX_PM_MEASUREMENTS : numVal);
+  }
+
+  if (request->hasParam("DEEPSLEEP_ON", true)) {
     if (FREQUENTMEASUREMENT == false) {
-      DEEPSLEEP_ON = _parseAsBool(request->getParam("DEEPSLEEP_ON")->value());
+      DEEPSLEEP_ON = _parseAsBool(request->getParam("DEEPSLEEP_ON", true)->value());
     }
   }
 
-  if (request->hasParam("CONFIG_AUTH")) {
-    CONFIG_AUTH = _parseAsBool(request->getParam("CONFIG_AUTH")->value());
+  if (request->hasParam("CONFIG_AUTH", true)) {
+    CONFIG_AUTH = _parseAsBool(request->getParam("CONFIG_AUTH", true)->value());
   }
 
-  if (request->hasParam("CONFIG_USERNAME")) {
-    _parseAsCString(CONFIG_USERNAME, request->getParam("CONFIG_USERNAME")->value(), 64);
+  if (request->hasParam("CONFIG_USERNAME", true)) {
+    _parseAsCString(CONFIG_USERNAME, request->getParam("CONFIG_USERNAME", true)->value(), sizeof(CONFIG_USERNAME));
   }
 
-  if (request->hasParam("CONFIG_PASSWORD")) {
-    _parseAsCString(CONFIG_PASSWORD, request->getParam("CONFIG_PASSWORD")->value(), 128);
+  if (request->hasParam("CONFIG_PASSWORD", true)) {
+    String passVal = request->getParam("CONFIG_PASSWORD", true)->value();
+    if (passVal.length() > 0) {
+      _parseAsCString(CONFIG_PASSWORD, passVal, sizeof(CONFIG_PASSWORD));
+    }
   }
 
-  if (request->hasParam("DEBUG")) {
-    DEBUG = _parseAsBool(request->getParam("DEBUG")->value());
+  if (request->hasParam("DEBUG", true)) {
+    DEBUG = _parseAsBool(request->getParam("DEBUG", true)->value());
   }
 
-  if (request->hasParam("MODEL")) {
-    _parseAsCString(MODEL, request->getParam("MODEL")->value(), 12);
+  if (request->hasParam("MODEL", true)) {
+    _parseAsCString(MODEL, request->getParam("MODEL", true)->value(), sizeof(MODEL));
   }
 
-  if (request->hasParam("AUTOUPDATE_ON")) {
-    AUTOUPDATE_ON = _parseAsBool(request->getParam("AUTOUPDATE_ON")->value());
+  if (request->hasParam("AUTOUPDATE_ON", true)) {
+    AUTOUPDATE_ON = _parseAsBool(request->getParam("AUTOUPDATE_ON", true)->value());
   }
 
-  if (request->hasParam("HOMEKIT_SUPPORT")) {
-    HOMEKIT_SUPPORT = _parseAsBool(request->getParam("HOMEKIT_SUPPORT")->value());
+  if (request->hasParam("HOMEKIT_SUPPORT", true)) {
+    HOMEKIT_SUPPORT = _parseAsBool(request->getParam("HOMEKIT_SUPPORT", true)->value());
   }
 
   if (need_update != 0) {
@@ -2500,172 +2510,137 @@ static void handle_config_device_save(AsyncWebServerRequest *request) {
   }
 
   saveConfig();
-  //delay(250);
-  //_handle_config_device(true);
-  // https://github.com/esp8266/Arduino/issues/1722
-  //ESP.reset();
-  delay(300);
   request->redirect("/");
-  
-  /*
-    int redirect_interval = 3 * 1000; // 3 seconds
-    unsigned long current_redirect_Millis = millis();
-    unsigned long previous_redirect_Millis = millis();
-    while (previous_redirect_Millis - current_redirect_Millis <= redirect_interval * 1) {
-    previous_redirect_Millis = millis();
-    }
-  */
-  delay(1000);
-  ESP.restart();
+  scheduleReboot();
 }
 
 //void handle_config_services_post() {
 static void handle_config_services_save(AsyncWebServerRequest *request) {
-  // REMEMBER TO ADD/EDIT KEYS IN config.h AND spiffs.cpp!!
-	/*
-    int paramsNr = request->params();
-    if (DEBUG) {
-    for(int i=0;i<paramsNr;i++){
-
-     AsyncWebParameter* p = request->getParam(i);
-
-     Serial.print(("Param name: "));
-     Serial.println(p->name());
-
-     Serial.print(("Param value: "));
-     Serial.println(p->value());
-
-     Serial.println(("------"));
-    }
-    }
-	*/
-
-  if (request->hasParam("SENDING_FREQUENCY")) {
-    SENDING_FREQUENCY = (request->getParam("SENDING_FREQUENCY")->value()).toInt();
+  if (CONFIG_AUTH == true) {
+    if (!request->authenticate(CONFIG_USERNAME, CONFIG_PASSWORD))
+      return request->requestAuthentication();
+  }
+  if (!_isSameOriginRequest(request)) {
+    request->send(403, "text/plain", "Forbidden");
+    return;
   }
 
-  if (request->hasParam("SENDING_DB_FREQUENCY")) {
-    SENDING_DB_FREQUENCY = (request->getParam("SENDING_DB_FREQUENCY")->value()).toInt();
+  if (request->hasParam("SENDING_FREQUENCY", true)) {
+    int freqVal = (request->getParam("SENDING_FREQUENCY", true)->value()).toInt();
+    SENDING_FREQUENCY = freqVal < 1 ? 1 : (freqVal > 255 ? 255 : freqVal);
+  }
+
+  if (request->hasParam("SENDING_DB_FREQUENCY", true)) {
+    int dbFreqVal = (request->getParam("SENDING_DB_FREQUENCY", true)->value()).toInt();
+    SENDING_DB_FREQUENCY = dbFreqVal < 1 ? 1 : (dbFreqVal > 255 ? 255 : dbFreqVal);
   }
   
 #ifndef DISABLE_SMOGLIST
-  if (request->hasParam("SMOGLIST_ON")) {
-    SMOGLIST_ON = _parseAsBool(request->getParam("SMOGLIST_ON")->value());
+  if (request->hasParam("SMOGLIST_ON", true)) {
+    SMOGLIST_ON = _parseAsBool(request->getParam("SMOGLIST_ON", true)->value());
   }
 #endif
-  /*
-  if (request->hasParam("LUFTDATEN_ON")) {
-      LUFTDATEN_ON = _parseAsBool(request->getParam("LUFTDATEN_ON")->value());
-  }
-*/
-  if (request->hasParam("AQI_ECO_ON")) {
-    AQI_ECO_ON = _parseAsBool(request->getParam("AQI_ECO_ON")->value());
+  if (request->hasParam("AQI_ECO_ON", true)) {
+    AQI_ECO_ON = _parseAsBool(request->getParam("AQI_ECO_ON", true)->value());
   }
 
-  if (request->hasParam("AQI_ECO_HOST")) {
-    _parseAsCString(AQI_ECO_HOST, request->getParam("AQI_ECO_HOST")->value(), 128);
+  if (request->hasParam("AQI_ECO_HOST", true)) {
+    _parseAsCString(AQI_ECO_HOST, request->getParam("AQI_ECO_HOST", true)->value(), sizeof(AQI_ECO_HOST));
   }
 
-  if (request->hasParam("AQI_ECO_PATH")) {
-    _parseAsCString(AQI_ECO_PATH, request->getParam("AQI_ECO_PATH")->value(), 64);
+  if (request->hasParam("AQI_ECO_PATH", true)) {
+    _parseAsCString(AQI_ECO_PATH, request->getParam("AQI_ECO_PATH", true)->value(), sizeof(AQI_ECO_PATH));
   }
 #ifdef ARDUINO_ARCH_ESP32
-  /*
-  if (request->hasParam("AIRMONITOR_ON")) {	  
-    AIRMONITOR_ON = _parseAsBool(request->getParam("AIRMONITOR_ON")->value());
-    Serial.println("AIRMONITOR_ON: " + String(AIRMONITOR_ON));
-  }
-  // Serial.println("AIRMONITOR_ON: " + String(AIRMONITOR_ON));
-
-  if (request->hasParam("AIRMONITOR_GRAPH_ON")) {
-    AIRMONITOR_GRAPH_ON = _parseAsBool(request->getParam("AIRMONITOR_GRAPH_ON")->value());
-  }
-  */
-  if (request->hasParam("AIRMONITOR_API_KEY")) {
-    _parseAsCString(AIRMONITOR_API_KEY, request->getParam("AIRMONITOR_API_KEY")->value(), 64);
+  if (request->hasParam("AIRMONITOR_API_KEY", true)) {
+    _parseAsCString(AIRMONITOR_API_KEY, request->getParam("AIRMONITOR_API_KEY", true)->value(), sizeof(AIRMONITOR_API_KEY));
   }
 #endif
-  /*
-  if (request->hasParam("LATITUDE")) {
-    _parseAsCString(LATITUDE, request->getParam("LATITUDE")->value(), 16);
+  if (request->hasParam("THINGSPEAK_ON", true)) {
+    THINGSPEAK_ON = _parseAsBool(request->getParam("THINGSPEAK_ON", true)->value());
   }
 
-  if (request->hasParam("LONGITUDE")) {
-    _parseAsCString(LONGITUDE, request->getParam("LONGITUDE")->value(), 16);
-  }
-  */
-  if (request->hasParam("THINGSPEAK_ON")) {
-    THINGSPEAK_ON = _parseAsBool(request->getParam("THINGSPEAK_ON")->value());
+  if (request->hasParam("THINGSPEAK_GRAPH_ON", true)) {
+    THINGSPEAK_GRAPH_ON = _parseAsBool(request->getParam("THINGSPEAK_GRAPH_ON", true)->value());
   }
 
-  if (request->hasParam("THINGSPEAK_GRAPH_ON")) {
-    THINGSPEAK_GRAPH_ON = _parseAsBool(request->getParam("THINGSPEAK_GRAPH_ON")->value());
+  if (request->hasParam("THINGSPEAK_API_KEY", true)) {
+    _parseAsCString(THINGSPEAK_API_KEY, request->getParam("THINGSPEAK_API_KEY", true)->value(), sizeof(THINGSPEAK_API_KEY));
   }
 
-  if (request->hasParam("THINGSPEAK_API_KEY")) {
-    _parseAsCString(THINGSPEAK_API_KEY, request->getParam("THINGSPEAK_API_KEY")->value(), 32);
+  if (request->hasParam("THINGSPEAK_CHANNEL_ID", true)) {
+    THINGSPEAK_CHANNEL_ID = (request->getParam("THINGSPEAK_CHANNEL_ID", true)->value()).toInt();
   }
 
-  if (request->hasParam("THINGSPEAK_CHANNEL_ID")) {
-    THINGSPEAK_CHANNEL_ID = (request->getParam("THINGSPEAK_CHANNEL_ID")->value()).toInt();
+  if (request->hasParam("THINGSPEAK_READ_API_KEY", true)) {
+    _parseAsCString(THINGSPEAK_READ_API_KEY, request->getParam("THINGSPEAK_READ_API_KEY", true)->value(), sizeof(THINGSPEAK_READ_API_KEY));
   }
 
-  if (request->hasParam("THINGSPEAK_READ_API_KEY")) {
-    _parseAsCString(THINGSPEAK_READ_API_KEY, request->getParam("THINGSPEAK_READ_API_KEY")->value(), 32);
+  if (request->hasParam("INFLUXDB_ON", true)) {
+    INFLUXDB_ON = _parseAsBool(request->getParam("INFLUXDB_ON", true)->value());
   }
 
-  if (request->hasParam("INFLUXDB_ON")) {
-    INFLUXDB_ON = _parseAsBool(request->getParam("INFLUXDB_ON")->value());
+  if (request->hasParam("INFLUXDB_VERSION", true)) {
+    _parseAsCString(INFLUXDB_VERSION, request->getParam("INFLUXDB_VERSION", true)->value(), sizeof(INFLUXDB_VERSION));
   }
 
-  if (request->hasParam("INFLUXDB_VERSION")) {
-    _parseAsCString(INFLUXDB_VERSION, request->getParam("INFLUXDB_VERSION")->value(), 16);
+  if (request->hasParam("INFLUXDB_HOST", true)) {
+    _parseAsCString(INFLUXDB_HOST, request->getParam("INFLUXDB_HOST", true)->value(), sizeof(INFLUXDB_HOST));
   }
 
-  if (request->hasParam("INFLUXDB_HOST")) {
-    _parseAsCString(INFLUXDB_HOST, request->getParam("INFLUXDB_HOST")->value(), 128);
+  if (request->hasParam("INFLUXDB_PORT", true)) {
+    INFLUXDB_PORT = (request->getParam("INFLUXDB_PORT", true)->value()).toInt();
   }
 
-  if (request->hasParam("INFLUXDB_PORT")) {
-    INFLUXDB_PORT = (request->getParam("INFLUXDB_PORT")->value()).toInt();
+  if (request->hasParam("INFLUXDB_DATABASE", true)) {
+    _parseAsCString(INFLUXDB_DATABASE, request->getParam("INFLUXDB_DATABASE", true)->value(), sizeof(INFLUXDB_DATABASE));
   }
 
-  if (request->hasParam("INFLUXDB_DATABASE")) {
-    _parseAsCString(INFLUXDB_DATABASE, request->getParam("INFLUXDB_DATABASE")->value(), 64);
+  if (request->hasParam("INFLUXDB_USER", true)) {
+    _parseAsCString(INFLUXDB_USER, request->getParam("INFLUXDB_USER", true)->value(), sizeof(INFLUXDB_USER));
   }
 
-  if (request->hasParam("INFLUXDB_USER")) {
-    _parseAsCString(INFLUXDB_USER, request->getParam("INFLUXDB_USER")->value(), 64);
+  if (request->hasParam("INFLUXDB_PASSWORD", true)) {
+    String passVal = request->getParam("INFLUXDB_PASSWORD", true)->value();
+    if (passVal.length() > 0) {
+      _parseAsCString(INFLUXDB_PASSWORD, passVal, sizeof(INFLUXDB_PASSWORD));
+    }
   }
 
-  if (request->hasParam("INFLUXDB_PASSWORD")) {
-    _parseAsCString(INFLUXDB_PASSWORD, request->getParam("INFLUXDB_PASSWORD")->value(), 64);
+  if (request->hasParam("INFLUXDB_ORG", true)) {
+    _parseAsCString(INFLUXDB_ORG, request->getParam("INFLUXDB_ORG", true)->value(), sizeof(INFLUXDB_ORG));
   }
-
-  if (request->hasParam("INFLUXDB_ORG")) {
-    _parseAsCString(INFLUXDB_ORG, request->getParam("INFLUXDB_ORG")->value(), 64);
+  if (request->hasParam("INFLUXDB_BUCKET", true)) {
+    _parseAsCString(INFLUXDB_BUCKET, request->getParam("INFLUXDB_BUCKET", true)->value(), sizeof(INFLUXDB_BUCKET));
   }
-  if (request->hasParam("INFLUXDB_BUCKET")) {
-    _parseAsCString(INFLUXDB_BUCKET, request->getParam("INFLUXDB_BUCKET")->value(), 64);
-  }
-  if (request->hasParam("INFLUXDB_TOKEN")) {
-    _parseAsCString(INFLUXDB_TOKEN, request->getParam("INFLUXDB_TOKEN")->value(), 128);
+  if (request->hasParam("INFLUXDB_TOKEN", true)) {
+    _parseAsCString(INFLUXDB_TOKEN, request->getParam("INFLUXDB_TOKEN", true)->value(), sizeof(INFLUXDB_TOKEN));
   }
 #ifdef ARDUINO_ARCH_ESP32
-  if (request->hasParam("AIRMONITOR_ON")) {
-    AIRMONITOR_ON = _parseAsBool(request->getParam("AIRMONITOR_ON")->value());
+  if (request->hasParam("AIRMONITOR_ON", true)) {
+    AIRMONITOR_ON = _parseAsBool(request->getParam("AIRMONITOR_ON", true)->value());
   }
-  if (request->hasParam("AIRMONITOR_GRAPH_ON")) {
-    AIRMONITOR_GRAPH_ON = _parseAsBool(request->getParam("AIRMONITOR_GRAPH_ON")->value());
+  if (request->hasParam("AIRMONITOR_GRAPH_ON", true)) {
+    AIRMONITOR_GRAPH_ON = _parseAsBool(request->getParam("AIRMONITOR_GRAPH_ON", true)->value());
   }
 #endif
   
-  if (request->hasParam("LUFTDATEN_ON")) {
-      LUFTDATEN_ON = _parseAsBool(request->getParam("LUFTDATEN_ON")->value());
+  if (request->hasParam("LUFTDATEN_ON", true)) {
+    LUFTDATEN_ON = _parseAsBool(request->getParam("LUFTDATEN_ON", true)->value());
   }
   
-  if (request->hasParam("LUFTDATEN_GRAPH_ON")) {
-    LUFTDATEN_GRAPH_ON = _parseAsBool(request->getParam("LUFTDATEN_GRAPH_ON")->value());
+  if (request->hasParam("LUFTDATEN_GRAPH_ON", true)) {
+    LUFTDATEN_GRAPH_ON = _parseAsBool(request->getParam("LUFTDATEN_GRAPH_ON", true)->value());
+  }
+
+  if (request->hasParam("LUFTDATEN_APIID", true)) {
+    int pmId = (request->getParam("LUFTDATEN_APIID", true)->value()).toInt();
+    LUFTDATEN_APIID = pmId > 0 ? pmId : 0;
+  }
+
+  if (request->hasParam("LUFTDATEN_THP_APIID", true)) {
+    int thpId = (request->getParam("LUFTDATEN_THP_APIID", true)->value()).toInt();
+    LUFTDATEN_THP_APIID = thpId > 0 ? thpId : 0;
   }
   
   
@@ -2676,21 +2651,19 @@ static void handle_config_services_save(AsyncWebServerRequest *request) {
 	
   }    
   
-  // request->redirect("/");
-  delay(100);
-  
   saveConfig();
-  //delay(250);
-  //_handle_config_services(true);
-  // https://github.com/esp8266/Arduino/issues/1722
-  //ESP.reset();
-  delay(300);
   request->redirect("/");
-  delay(1000);
-  ESP.restart();
+  scheduleReboot();
 }
 
 static void handle_update_progress_cb(AsyncWebServerRequest *request, String filename, size_t index, uint8_t *data, size_t len, bool final) {
+  if (CONFIG_AUTH == true) {
+    if (!request->authenticate(CONFIG_USERNAME, CONFIG_PASSWORD))
+      return;
+  }
+  if (!_isSameOriginRequest(request)) {
+    return;
+  }
 #ifdef ARDUINO_ARCH_ESP8266
   uint32_t free_space = (ESP.getFreeSketchSpace() - 0x1000) & 0xFFFFF000;
 #elif defined ARDUINO_ARCH_ESP32
@@ -2719,13 +2692,20 @@ static void handle_update_progress_cb(AsyncWebServerRequest *request, String fil
     } else {
       Serial.println(F("Update complete"));
       Serial.println(F("Restart"));
-      delay(1000);
-      ESP.restart();
+      scheduleReboot();
     }
   }
 }
 
 static void handle_update_done(AsyncWebServerRequest *request) {
+  if (CONFIG_AUTH == true) {
+    if (!request->authenticate(CONFIG_USERNAME, CONFIG_PASSWORD))
+      return request->requestAuthentication();
+  }
+  if (!_isSameOriginRequest(request)) {
+    request->send(403, "text/plain", "Forbidden");
+    return;
+  }
   request->send(200);
 }
 
@@ -2831,14 +2811,14 @@ static String handle_update_processor(const String& var)
     message += String(TEXT_CURRENTSOFTVERSION);
   }
   if (var == F("{SOFTWAREVERSION}")) {
-    message += String(String(CURRENTSOFTWAREVERSION) + " " + String(PMSENSORVERSION));
+    message += _escapeString(String(CURRENTSOFTWAREVERSION) + " " + String(PMSENSORVERSION));
   }
 
   if (var == F("{TEXT_SERVERSOFTWAREVERSION}")) {
     message += String(TEXT_SERVERSOFTWAREVERSION);
   }
   if (var == F("{SERVERSOFTWAREVERSION}")) {
-    message += String(String(SERVERSOFTWAREVERSION) + " " + String(PMSENSORVERSION));
+    message += _escapeString(String(SERVERSOFTWAREVERSION) + " " + String(PMSENSORVERSION));
   }
 
   if (var == F("{TEXT_LATESTAVAILABLESOFT}")) {
@@ -2851,7 +2831,7 @@ static String handle_update_processor(const String& var)
     message += String(TEXT_CONNECTEDWIFI);
   }
   if (var == F("{WiFiSSID}")) {
-    message += String(WiFi.SSID());
+    message += _escapeString(String(WiFi.SSID()));
   }
 
   if (var == F("{TEXT_WIFIRSSI}")) {
@@ -2904,6 +2884,10 @@ static void erase_wifi(AsyncWebServerRequest *request) {
     if (!request->authenticate(CONFIG_USERNAME, CONFIG_PASSWORD))
       return request->requestAuthentication();
   }
+  if (!_isSameOriginRequest(request)) {
+    request->send(403, "text/plain", "Forbidden");
+    return;
+  }
   Serial.println(F("Erasing Config..."));
 #ifdef ARDUINO_ARCH_ESP8266
   ESP.eraseConfig();
@@ -2912,9 +2896,8 @@ static void erase_wifi(AsyncWebServerRequest *request) {
 #endif
 
   request->redirect("/");
-  delay(1000);
   Serial.println(F("Restart"));
-  ESP.restart();
+  scheduleReboot();
 }
 
 //void restore_config() {
@@ -2923,13 +2906,16 @@ static void restore_config(AsyncWebServerRequest *request) {
     if (!request->authenticate(CONFIG_USERNAME, CONFIG_PASSWORD))
       return request->requestAuthentication();
   }
+  if (!_isSameOriginRequest(request)) {
+    request->send(403, "text/plain", "Forbidden");
+    return;
+  }
   Serial.println(F("Restoring default settings..."));
   deleteConfig();
 
   request->redirect("/");
-  delay(1000);
   Serial.println(F("Restart"));
-  ESP.restart();
+  scheduleReboot();
 }
 
 //void fwupdate() {
@@ -2938,81 +2924,94 @@ static void fwupdate(AsyncWebServerRequest *request) {
     if (!request->authenticate(CONFIG_USERNAME, CONFIG_PASSWORD))
       return request->requestAuthentication();
   }
+  if (!_isSameOriginRequest(request)) {
+    request->send(403, "text/plain", "Forbidden");
+    return;
+  }
   unsigned char x = 0;
   doUpdate(x);
-  delay(1000);
 
   request->redirect("/");
-  delay(1000);
 }
 
 static void handle_adv_mqtt_config_save(AsyncWebServerRequest *request) {
+  if (CONFIG_AUTH == true) {
+    if (!request->authenticate(CONFIG_USERNAME, CONFIG_PASSWORD))
+      return request->requestAuthentication();
+  }
+  if (!_isSameOriginRequest(request)) {
+    request->send(403, "text/plain", "Forbidden");
+    return;
+  }
   if (DEBUG) {
     Serial.println(F("handle_adv_mqtt_config_save!"));
   }
 
-  if (request->hasParam("MQTT_ON")) {
-    MQTT_ON = _parseAsBool(request->getParam("MQTT_ON")->value());
+  if (request->hasParam("MQTT_ON", true)) {
+    MQTT_ON = _parseAsBool(request->getParam("MQTT_ON", true)->value());
   }
 
-  if (request->hasParam("MQTT_HOST")) {
-    _parseAsCString(MQTT_HOST, request->getParam("MQTT_HOST")->value(), 128);
+  if (request->hasParam("MQTT_HOST", true)) {
+    _parseAsCString(MQTT_HOST, request->getParam("MQTT_HOST", true)->value(), sizeof(MQTT_HOST));
   }
 
-  if (request->hasParam("MQTT_PORT")) {
-    MQTT_PORT = (request->getParam("MQTT_PORT")->value()).toInt();
+  if (request->hasParam("MQTT_PORT", true)) {
+    MQTT_PORT = (request->getParam("MQTT_PORT", true)->value()).toInt();
   }
 
-  if (request->hasParam("MQTT_USER")) {
-    _parseAsCString(MQTT_USER, request->getParam("MQTT_USER")->value(), 64);
+  if (request->hasParam("MQTT_USER", true)) {
+    _parseAsCString(MQTT_USER, request->getParam("MQTT_USER", true)->value(), sizeof(MQTT_USER));
   }
 
-  if (request->hasParam("MQTT_PASSWORD")) {
-    _parseAsCString(MQTT_PASSWORD, request->getParam("MQTT_PASSWORD")->value(), 64);
+  if (request->hasParam("MQTT_PASSWORD", true)) {
+    String passVal = request->getParam("MQTT_PASSWORD", true)->value();
+    if (passVal.length() > 0) {
+      _parseAsCString(MQTT_PASSWORD, passVal, sizeof(MQTT_PASSWORD));
+    }
   }
 
-  if (request->hasParam("MQTT_IP_IN_TOPIC")) {
-    MQTT_IP_IN_TOPIC = _parseAsBool(request->getParam("MQTT_IP_IN_TOPIC")->value());
+  if (request->hasParam("MQTT_IP_IN_TOPIC", true)) {
+    MQTT_IP_IN_TOPIC = _parseAsBool(request->getParam("MQTT_IP_IN_TOPIC", true)->value());
   }
 
-  if (request->hasParam("MQTT_DEVICENAME_IN_TOPIC")) {
-    MQTT_DEVICENAME_IN_TOPIC = _parseAsBool(request->getParam("MQTT_DEVICENAME_IN_TOPIC")->value());
+  if (request->hasParam("MQTT_DEVICENAME_IN_TOPIC", true)) {
+    MQTT_DEVICENAME_IN_TOPIC = _parseAsBool(request->getParam("MQTT_DEVICENAME_IN_TOPIC", true)->value());
   }
 
-  if (request->hasParam("MQTT_SLASH_AT_THE_BEGINNING")) {
-    MQTT_SLASH_AT_THE_BEGINNING = _parseAsBool(request->getParam("MQTT_SLASH_AT_THE_BEGINNING")->value());
+  if (request->hasParam("MQTT_SLASH_AT_THE_BEGINNING", true)) {
+    MQTT_SLASH_AT_THE_BEGINNING = _parseAsBool(request->getParam("MQTT_SLASH_AT_THE_BEGINNING", true)->value());
   }
 
-  if (request->hasParam("MQTT_SLASH_AT_THE_END")) {
-    MQTT_SLASH_AT_THE_END = _parseAsBool(request->getParam("MQTT_SLASH_AT_THE_END")->value());
+  if (request->hasParam("MQTT_SLASH_AT_THE_END", true)) {
+    MQTT_SLASH_AT_THE_END = _parseAsBool(request->getParam("MQTT_SLASH_AT_THE_END", true)->value());
   }
 
-  if (request->hasParam("MQTT_TOPIC_TEMP")) {
-    _parseAsCString(MQTT_TOPIC_TEMP, request->getParam("MQTT_TOPIC_TEMP")->value(), 128);
+  if (request->hasParam("MQTT_TOPIC_TEMP", true)) {
+    _parseAsCString(MQTT_TOPIC_TEMP, request->getParam("MQTT_TOPIC_TEMP", true)->value(), sizeof(MQTT_TOPIC_TEMP));
   }
 
-  if (request->hasParam("MQTT_TOPIC_HUMI")) {
-    _parseAsCString(MQTT_TOPIC_HUMI, request->getParam("MQTT_TOPIC_HUMI")->value(), 128);
+  if (request->hasParam("MQTT_TOPIC_HUMI", true)) {
+    _parseAsCString(MQTT_TOPIC_HUMI, request->getParam("MQTT_TOPIC_HUMI", true)->value(), sizeof(MQTT_TOPIC_HUMI));
   }
 
-  if (request->hasParam("MQTT_TOPIC_PRESS")) {
-    _parseAsCString(MQTT_TOPIC_PRESS, request->getParam("MQTT_TOPIC_PRESS")->value(), 128);
+  if (request->hasParam("MQTT_TOPIC_PRESS", true)) {
+    _parseAsCString(MQTT_TOPIC_PRESS, request->getParam("MQTT_TOPIC_PRESS", true)->value(), sizeof(MQTT_TOPIC_PRESS));
   }
 
-  if (request->hasParam("MQTT_TOPIC_PM1")) {
-    _parseAsCString(MQTT_TOPIC_PM1, request->getParam("MQTT_TOPIC_PM1")->value(), 128);
+  if (request->hasParam("MQTT_TOPIC_PM1", true)) {
+    _parseAsCString(MQTT_TOPIC_PM1, request->getParam("MQTT_TOPIC_PM1", true)->value(), sizeof(MQTT_TOPIC_PM1));
   }
 
-  if (request->hasParam("MQTT_TOPIC_PM25")) {
-    _parseAsCString(MQTT_TOPIC_PM25, request->getParam("MQTT_TOPIC_PM25")->value(), 128);
+  if (request->hasParam("MQTT_TOPIC_PM25", true)) {
+    _parseAsCString(MQTT_TOPIC_PM25, request->getParam("MQTT_TOPIC_PM25", true)->value(), sizeof(MQTT_TOPIC_PM25));
   }
 
-  if (request->hasParam("MQTT_TOPIC_PM10")) {
-    _parseAsCString(MQTT_TOPIC_PM10, request->getParam("MQTT_TOPIC_PM10")->value(), 128);
+  if (request->hasParam("MQTT_TOPIC_PM10", true)) {
+    _parseAsCString(MQTT_TOPIC_PM10, request->getParam("MQTT_TOPIC_PM10", true)->value(), sizeof(MQTT_TOPIC_PM10));
   }
 
-  if (request->hasParam("MQTT_TOPIC_AIRQUALITY")) {
-    _parseAsCString(MQTT_TOPIC_AIRQUALITY, request->getParam("MQTT_TOPIC_AIRQUALITY")->value(), 128);
+  if (request->hasParam("MQTT_TOPIC_AIRQUALITY", true)) {
+    _parseAsCString(MQTT_TOPIC_AIRQUALITY, request->getParam("MQTT_TOPIC_AIRQUALITY", true)->value(), sizeof(MQTT_TOPIC_AIRQUALITY));
   }
 
   if (DEBUG) {
@@ -3020,15 +3019,10 @@ static void handle_adv_mqtt_config_save(AsyncWebServerRequest *request) {
   }
 
   saveConfig();
-  //delay(250);
-  // https://github.com/esp8266/Arduino/issues/1722
-  //ESP.reset();
-  //yield();
 
   request->redirect("/");
-  delay(1000);
   Serial.println(F("Restart"));
-  ESP.restart();
+  scheduleReboot();
 }
 
 //void autoupdate_on() {
@@ -3037,13 +3031,16 @@ static void autoupdate_on(AsyncWebServerRequest *request) {
     if (!request->authenticate(CONFIG_USERNAME, CONFIG_PASSWORD))
       return request->requestAuthentication();
   }
+  if (!_isSameOriginRequest(request)) {
+    request->send(403, "text/plain", "Forbidden");
+    return;
+  }
   AUTOUPDATE_ON = true;
   saveConfig();
 
   request->redirect("/");
-  delay(1000);
   Serial.println(F("Restart"));
-  ESP.restart();
+  scheduleReboot();
 }
 
 //void handle_api() {
@@ -3061,48 +3058,41 @@ static void handle_api(AsyncWebServerRequest *request) {
     }
     json[F("pm10")] = averagePM10;
   }
-  if (strcmp(THP_MODEL, "Non")) {
-    takeTHPMeasurements();
-  }
-  if (!strcmp(THP_MODEL, "BME280")) {
-    if (checkBmeStatus()) {
+  if (strcmp(THP_MODEL, "Non") && thpValid) {
+    if (!strcmp(THP_MODEL, "BME280")) {
       json[F("temperature")] = float(currentTemperature);
       json[F("pressure")] = int(currentPressure);
       json[F("humidity")] = int(currentHumidity);
-      json[F("dewpoint")] = float(pow((currentHumidity) / 100, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112);
+      json[F("dewpoint")] = float(currentHumidity > 0 ? (pow((currentHumidity) / 100.0, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112) : 0.0);
     }
-  }
-  if (!strcmp(THP_MODEL, "BMP280")) {
-    if (checkBmpStatus()) {
+    if (!strcmp(THP_MODEL, "BMP280")) {
       json[F("temperature")] = float(currentTemperature);
       json[F("pressure")] = int(currentPressure);
     }
-  }
-  if (!strcmp(THP_MODEL, "HTU21")) {
-    if (checkHTU21DStatus()) {
+    if (!strcmp(THP_MODEL, "HTU21")) {
       json[F("temperature")] = float(currentTemperature);
       json[F("humidity")] = int(currentHumidity);
-      json[F("dewpoint")] = float(pow((currentHumidity) / 100, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112);
+      json[F("dewpoint")] = float(currentHumidity > 0 ? (pow((currentHumidity) / 100.0, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112) : 0.0);
     }
-  }
-  if (!strcmp(THP_MODEL, "DHT22")) {
-    if (checkDHT22Status()) {
+    if (!strcmp(THP_MODEL, "DHT22")) {
       json[F("temperature")] = float(currentTemperature);
       json[F("humidity")] = int(currentHumidity);
-      json[F("dewpoint")] = float(pow((currentHumidity) / 100, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112);
+      json[F("dewpoint")] = float(currentHumidity > 0 ? (pow((currentHumidity) / 100.0, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112) : 0.0);
     }
-  }
-  if (!strcmp(THP_MODEL, "SHT1x")) {
-    if (checkSHT1xStatus()) {
+    if (!strcmp(THP_MODEL, "SHT1x")) {
       json[F("temperature")] = float(currentTemperature);
       json[F("humidity")] = int(currentHumidity);
-      json[F("dewpoint")] = float(pow((currentHumidity) / 100, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112);
+      json[F("dewpoint")] = float(currentHumidity > 0 ? (pow((currentHumidity) / 100.0, 0.125) * (112 + 0.9 * (currentTemperature)) + 0.1 * (currentTemperature) - 112) : 0.0);
+    }
+    if (!strcmp(THP_MODEL, "DS18B20")) {
+      json[F("temperature")] = float(currentTemperature);
     }
   }
 
   serializeJsonPretty(json, message);
-  //WebServer.send(200, "text/json", message);
-  request->send(200, "text/json", message);
+  AsyncWebServerResponse *response = request->beginResponse(200, "application/json", message);
+  response->addHeader("Access-Control-Allow-Origin", "*");
+  request->send(response);
 }
 
 static void homekit_reset(AsyncWebServerRequest *request) {
@@ -3110,17 +3100,16 @@ static void homekit_reset(AsyncWebServerRequest *request) {
     if (!request->authenticate(CONFIG_USERNAME, CONFIG_PASSWORD))
       return request->requestAuthentication();
   }
+  if (!_isSameOriginRequest(request)) {
+    request->send(403, "text/plain", "Forbidden");
+    return;
+  }
   Serial.println(F("reset homekit..."));
 
   String pair_file_name = F("/homekit_pair.dat");
   SPIFFS.remove(pair_file_name);
 
   request->redirect("/");
-
-  //request->redirect("/");
-  delay(1000);
-  //Serial.println(F("Restart"));
-  //ESP.restart();
 }
 
 static void homekit_on(AsyncWebServerRequest *request) {
@@ -3128,16 +3117,18 @@ static void homekit_on(AsyncWebServerRequest *request) {
     if (!request->authenticate(CONFIG_USERNAME, CONFIG_PASSWORD))
       return request->requestAuthentication();
   }
+  if (!_isSameOriginRequest(request)) {
+    request->send(403, "text/plain", "Forbidden");
+    return;
+  }
   Serial.println(F("homekit on..."));
 
   HOMEKIT_SUPPORT = true;
   saveConfig();
 
   request->redirect("/");
-
-  delay(1000);
   Serial.println(F("Restart"));
-  ESP.restart();
+  scheduleReboot();
 }
 
 static void homekit_off(AsyncWebServerRequest *request) {
@@ -3145,16 +3136,18 @@ static void homekit_off(AsyncWebServerRequest *request) {
     if (!request->authenticate(CONFIG_USERNAME, CONFIG_PASSWORD))
       return request->requestAuthentication();
   }
+  if (!_isSameOriginRequest(request)) {
+    request->send(403, "text/plain", "Forbidden");
+    return;
+  }
   Serial.println(F("homekit off..."));
 
   HOMEKIT_SUPPORT = false;
   saveConfig();
 
   request->redirect("/");
-
-  delay(1000);
   Serial.println(F("Restart"));
-  ESP.restart();
+  scheduleReboot();
 }
 /*
  static void logout(AsyncWebServerRequest *request) {

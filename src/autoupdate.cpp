@@ -30,6 +30,17 @@
 
 bool safeConnection = true;
 
+static int compareVersionStrings(const String &v1, const String &v2) {
+  int maj1 = 0, min1 = 0, pat1 = 0;
+  int maj2 = 0, min2 = 0, pat2 = 0;
+  sscanf(v1.c_str(), "%d.%d.%d", &maj1, &min1, &pat1);
+  sscanf(v2.c_str(), "%d.%d.%d", &maj2, &min2, &pat2);
+  if (maj1 != maj2) return (maj1 > maj2) ? 1 : -1;
+  if (min1 != min2) return (min1 > min2) ? 1 : -1;
+  if (pat1 != pat2) return (pat1 > pat2) ? 1 : -1;
+  return 0;
+}
+
 
 
 #if defined(ARDUINO_ARCH_ESP32)
@@ -170,113 +181,79 @@ String checkUpdate_UNSAFE(unsigned char & checkUpdateSW) {
 
 
 bool checkUpdate(unsigned char & checkUpdateSW) {
-  const char* ServerSW = "0.0.0";
-  //ServerSW = (String(SOFTWAREVERSION).substring(0, int(String(SOFTWAREVERSION).indexOf("build")) - 1)).c_str();
-  // ServerSW = "0.0.0";
+  String serverSWStr = "0.0.0";
   String Data[3];
 
 #if defined(ARDUINO_ARCH_ESP8266)
-  WiFiClient client;
-  // setUpdateClock();
-  // WiFiClientSecure client;
-  // BearSSL::WiFiClientSecure client;
-  // client.setCACert_P(rootCACertificate, strlen(rootCACertificate));
-  // Reading data over SSL may be slow, use an adequate timeout
-  // client.setInsecure();
-  // client.setFingerprint(HSfingerprint);
-  // client.setTimeout(12000); // 12 Seconds
+  // Unencrypted HTTP OTA is disabled for security; require manual /update or HTTPS
+  safeConnection = false;
+  if (checkUpdateSW == 0) {
+    int SFbuildIndex = String(SOFTWAREVERSION).indexOf("build");
+    Data[2] = String(SOFTWAREVERSION).substring(0, SFbuildIndex - 1);
+    strncpy(CURRENTSOFTWAREVERSION, Data[2].c_str(), sizeof(CURRENTSOFTWAREVERSION) - 1);
+    CURRENTSOFTWAREVERSION[sizeof(CURRENTSOFTWAREVERSION) - 1] = '\0';
+  }
+  strncpy(SERVERSOFTWAREVERSION, serverSWStr.c_str(), sizeof(SERVERSOFTWAREVERSION) - 1);
+  SERVERSOFTWAREVERSION[sizeof(SERVERSOFTWAREVERSION) - 1] = '\0';
+  return false;
 #elif defined(ARDUINO_ARCH_ESP32)
   setUpdateClock();
   WiFiClientSecure client;
   client.setCACert(rootCACertificate);
-  // Reading data over SSL may be slow, use an adequate timeout
   client.setTimeout(12000);
-#endif
-  
   HTTPClient https;
-  
-#if defined(ARDUINO_ARCH_ESP8266)
-  const char* latestJSONlink = "http://smogomierz.hs-silesia.pl/firmware/latest_esp8266.json";
-#elif defined(ARDUINO_ARCH_ESP32)
   String latestJSONlink = "https://smogomierz.hs-silesia.pl/firmware/latest_esp32.json";
-#endif
-	
-  	if (https.begin(client, latestJSONlink)) {
-		delay(50);
+  if (https.begin(client, latestJSONlink)) {
+    delay(50);
     int httpCode = https.GET();
-	//Serial.printf("GET... code: %d\n", httpCode);
-    if (httpCode > 0) {
-      // header has been send and Server response header has been handled
-      //Serial.printf("GET... code: %d\n", httpCode);
-      // file found at server
-      if (httpCode == HTTP_CODE_OK || httpCode == HTTP_CODE_MOVED_PERMANENTLY) {
-        String payload = https.getString();
-        delay(10);
-		
-        /* 
-		Serial.println(payload);
-		Serial.println(PMSENSORVERSION);
-		Serial.println(checkUpdateSW);
-		*/
-		
-        StaticJsonDocument<400> jsonBuffer;
-        deserializeJson(jsonBuffer, payload);
+    if (httpCode == HTTP_CODE_OK || httpCode == HTTP_CODE_MOVED_PERMANENTLY) {
+      String payload = https.getString();
+      delay(10);
+      StaticJsonDocument<400> jsonBuffer;
+      DeserializationError err = deserializeJson(jsonBuffer, payload);
+      if (!err) {
         JsonObject json = jsonBuffer.as<JsonObject>();
-		
+        const char* val = nullptr;
         if (checkUpdateSW == 0) {
-          ServerSW = json[String(PMSENSORVERSION)];
+          val = json[String(PMSENSORVERSION)];
         } else if (checkUpdateSW == 1) {
-          ServerSW = json["PMS-SparkFunBME280"];
+          val = json["PMS-SparkFunBME280"];
         } else if (checkUpdateSW == 2) {
-          ServerSW = json["SDS"];
+          val = json["SDS"];
         } else if (checkUpdateSW == 3) {
-          ServerSW = json["HPMA115S0"];
+          val = json["HPMA115S0"];
         } else if (checkUpdateSW == 4) {
-          ServerSW = json["PMS"];
+          val = json["PMS"];
         } else if (checkUpdateSW == 5) {
-          ServerSW = json["SPS30"];
+          val = json["SPS30"];
         } else if (checkUpdateSW >= 6) {
-          ServerSW = json[String(PMSENSORVERSION)];
+          val = json[String(PMSENSORVERSION)];
+        }
+        if (val != nullptr) {
+          serverSWStr = String(val);
         }
       }
-    } else if (httpCode == -1) {
-
+      safeConnection = true;
+    } else {
+      safeConnection = false;
       if (DEBUG) {
-        Serial.printf("\nrootCACertificate error!\n");
+        Serial.printf("HTTPS update check failed (%d)\n", httpCode);
       }
-      client.flush();
-      client.stop();
-      https.end();
-
-#if defined(ARDUINO_ARCH_ESP8266)
-	  ServerSW = "0.0.0";
-#elif defined(ARDUINO_ARCH_ESP32)
-      ServerSW = String(checkUpdate_UNSAFE(checkUpdateSW)).c_str();
-#endif
-	
-	} else {
-      if (DEBUG) {
-        Serial.printf("GET... failed, error: %s\n", https.errorToString(httpCode).c_str());
-      }
-      ServerSW = "0.0.0";
-	  
     }
   } else {
-      ServerSW = "0.0.0";
-    if (DEBUG) {
-      Serial.print(F("Unable to connect\n"));
-    }
+    safeConnection = false;
   }
-  
   https.end();
-  
-  strncpy(SERVERSOFTWAREVERSION, ServerSW, 32);
+
+  strncpy(SERVERSOFTWAREVERSION, serverSWStr.c_str(), sizeof(SERVERSOFTWAREVERSION) - 1);
+  SERVERSOFTWAREVERSION[sizeof(SERVERSOFTWAREVERSION) - 1] = '\0';
   Data[0] = SERVERSOFTWAREVERSION;
 
   if (checkUpdateSW == 0) {
     int SFbuildIndex = String(SOFTWAREVERSION).indexOf("build");
     Data[2] = String(SOFTWAREVERSION).substring(0, SFbuildIndex - 1);
-    strncpy(CURRENTSOFTWAREVERSION, (Data[2]).c_str(), 32);
+    strncpy(CURRENTSOFTWAREVERSION, Data[2].c_str(), sizeof(CURRENTSOFTWAREVERSION) - 1);
+    CURRENTSOFTWAREVERSION[sizeof(CURRENTSOFTWAREVERSION) - 1] = '\0';
   }
 
   if (DEBUG) {
@@ -286,36 +263,32 @@ bool checkUpdate(unsigned char & checkUpdateSW) {
     }
   }
 
+  if (!safeConnection) {
+    return false;
+  }
+
   if (checkUpdateSW == 0) {
-    int dotIndexRepoSoftVer1 = Data[0].indexOf('.');
-    int dotIndexRepoSoftVer2 = Data[0].indexOf('.', dotIndexRepoSoftVer1 + 1);
-    String RepoSoftVer = Data[0].substring(0, dotIndexRepoSoftVer1) + Data[0].substring(dotIndexRepoSoftVer1 + 1, dotIndexRepoSoftVer2) + Data[0].substring(dotIndexRepoSoftVer2 + 1);
-
-    int dotIndexCurrentSoftVer1 = Data[2].indexOf('.');
-    int dotIndexCurrentSoftVer2 = Data[2].indexOf('.', dotIndexCurrentSoftVer1 + 1);
-    String CurrentSoftVer = Data[2].substring(0, dotIndexCurrentSoftVer1) + Data[2].substring(dotIndexCurrentSoftVer1 + 1, dotIndexCurrentSoftVer2) + Data[2].substring(dotIndexCurrentSoftVer2 + 1);
-
-    if (RepoSoftVer.toInt() > CurrentSoftVer.toInt()) {
+    int cmp = compareVersionStrings(Data[0], Data[2]);
+    if (cmp > 0) {
       if (DEBUG) {
         Serial.println(F("\nFirmware upgrade required!\n"));
       }
       return true;
     }
-    if (RepoSoftVer.toInt() == CurrentSoftVer.toInt()) {
+    if (cmp == 0) {
       if (DEBUG) {
         Serial.println(F("\nYou have the current version of the firmware!\n"));
       }
       return false;
     }
-    if (RepoSoftVer.toInt() < CurrentSoftVer.toInt()) {
-      if (DEBUG) {
-        Serial.println(F("\nYou have newer firmware installed than it is available in the official repository!\n"));
-      }
-      return false;
+    if (DEBUG) {
+      Serial.println(F("\nYou have newer firmware installed than it is available in the official repository!\n"));
     }
+    return false;
   } else {
     return true;
   }
+#endif
 }
 
 void doUpdate(unsigned char & doUpdateSW) {
@@ -330,7 +303,7 @@ void doUpdate(unsigned char & doUpdateSW) {
   client.setTimeout(12000);
 #endif
   
-  if (checkUpdate(doUpdateSW)) {
+  if (checkUpdate(doUpdateSW) && safeConnection) {
     if (DEBUG) {
       Serial.println(F("Starting firmware upgrade...\n"));
 #if defined(ARDUINO_ARCH_ESP8266)
@@ -549,113 +522,79 @@ String checkUpdate_UNSAFE(unsigned char & checkUpdateSW) {
 
 
 bool checkUpdate(unsigned char & checkUpdateSW) {
-  const char* ServerSW = "0.0.0";
-  //ServerSW = (String(SOFTWAREVERSION).substring(0, int(String(SOFTWAREVERSION).indexOf("build") - 1)).c_str();
-  // ServerSW = "0.0.0";
+  String serverSWStr = "0.0.0";
   String Data[3];
 
 #if defined(ARDUINO_ARCH_ESP8266)
-  WiFiClient client;
-  // setUpdateClock();
-  // WiFiClientSecure client;
-  // BearSSL::WiFiClientSecure client;
-  // client.setCACert_P(rootCACertificate, strlen(rootCACertificate));
-  // Reading data over SSL may be slow, use an adequate timeout
-  // client.setInsecure();
-  // client.setFingerprint(HSfingerprint);
-  // client.setTimeout(12000); // 12 Seconds
+  safeConnection = false;
+  if (checkUpdateSW == 0) {
+    int SFbuildIndex = String(SOFTWAREVERSION).indexOf("build");
+    Data[2] = String(SOFTWAREVERSION).substring(0, SFbuildIndex - 1);
+    strncpy(CURRENTSOFTWAREVERSION, Data[2].c_str(), sizeof(CURRENTSOFTWAREVERSION) - 1);
+    CURRENTSOFTWAREVERSION[sizeof(CURRENTSOFTWAREVERSION) - 1] = '\0';
+  }
+  strncpy(SERVERSOFTWAREVERSION, serverSWStr.c_str(), sizeof(SERVERSOFTWAREVERSION) - 1);
+  SERVERSOFTWAREVERSION[sizeof(SERVERSOFTWAREVERSION) - 1] = '\0';
+  return false;
 #elif defined(ARDUINO_ARCH_ESP32)
   setUpdateClock();
   WiFiClientSecure client;
   client.setCACert(rootCACertificate);
-  // Reading data over SSL may be slow, use an adequate timeout
   client.setTimeout(12000);
-#endif
-  
   HTTPClient https;
-  
-#if defined(ARDUINO_ARCH_ESP8266)
-  const char* latestJSONlink = "http://smogomierz.hs-silesia.pl/firmware/latest_esp8266.json";
-#elif defined(ARDUINO_ARCH_ESP32)
   String latestJSONlink = "https://smogomierz.hs-silesia.pl/firmware/latest_esp32.json";
-#endif
-	
-  	if (https.begin(client, latestJSONlink)) {
-		delay(50);
+
+  if (https.begin(client, latestJSONlink)) {
+    delay(50);
     int httpCode = https.GET();
-	//Serial.print("GET... code: %d\n", httpCode);
-    if (httpCode > 0) {
-      // header has been send and Server response header has been handled
-      //Serial.print("GET... code: %d\n", httpCode);
-      // file found at server
-      if (httpCode == HTTP_CODE_OK || httpCode == HTTP_CODE_MOVED_PERMANENTLY) {
-        String payload = https.getString();
-        delay(10);
-		
-        /* 
-		Serial.println(payload);
-		Serial.println(PMSENSORVERSION);
-		Serial.println(checkUpdateSW);
-		*/
-		
-        StaticJsonDocument<400> jsonBuffer;
-        deserializeJson(jsonBuffer, payload);
+    if (httpCode == HTTP_CODE_OK || httpCode == HTTP_CODE_MOVED_PERMANENTLY) {
+      String payload = https.getString();
+      delay(10);
+      StaticJsonDocument<400> jsonBuffer;
+      DeserializationError err = deserializeJson(jsonBuffer, payload);
+      if (!err) {
         JsonObject json = jsonBuffer.as<JsonObject>();
-		
+        const char* val = nullptr;
         if (checkUpdateSW == 0) {
-          ServerSW = json[String(PMSENSORVERSION)];
+          val = json[String(PMSENSORVERSION)];
         } else if (checkUpdateSW == 1) {
-          ServerSW = json["PMS-SparkFunBME280"];
+          val = json["PMS-SparkFunBME280"];
         } else if (checkUpdateSW == 2) {
-          ServerSW = json["SDS"];
+          val = json["SDS"];
         } else if (checkUpdateSW == 3) {
-          ServerSW = json["HPMA115S0"];
+          val = json["HPMA115S0"];
         } else if (checkUpdateSW == 4) {
-          ServerSW = json["PMS"];
+          val = json["PMS"];
         } else if (checkUpdateSW == 5) {
-          ServerSW = json["SPS30"];
+          val = json["SPS30"];
         } else if (checkUpdateSW >= 6) {
-          ServerSW = json[String(PMSENSORVERSION)];
+          val = json[String(PMSENSORVERSION)];
+        }
+        if (val != nullptr) {
+          serverSWStr = String(val);
         }
       }
-    } else if (httpCode == -1) {
-
+      safeConnection = true;
+    } else {
+      safeConnection = false;
       if (DEBUG) {
-        Serial.print("\nrootCACertificate error!\n");
+        Serial.printf("HTTPS update check failed (%d)\n", httpCode);
       }
-      client.flush();
-      client.stop();
-      https.end();
-
-#if defined(ARDUINO_ARCH_ESP8266)
-	  ServerSW = "0.0.0";
-#elif defined(ARDUINO_ARCH_ESP32)
-      ServerSW = String(checkUpdate_UNSAFE(checkUpdateSW)).c_str();
-#endif
-	
-	} else {
-      if (DEBUG) {
-        Serial.printf("GET... failed, error: %s\n", https.errorToString(httpCode).c_str());
-      }
-      ServerSW = "0.0.0";
-	  
     }
   } else {
-      ServerSW = "0.0.0";
-    if (DEBUG) {
-      Serial.print("Unable to connect\n");
-    }
+    safeConnection = false;
   }
-  
   https.end();
-  
-  strncpy(SERVERSOFTWAREVERSION, ServerSW, 32);
+
+  strncpy(SERVERSOFTWAREVERSION, serverSWStr.c_str(), sizeof(SERVERSOFTWAREVERSION) - 1);
+  SERVERSOFTWAREVERSION[sizeof(SERVERSOFTWAREVERSION) - 1] = '\0';
   Data[0] = SERVERSOFTWAREVERSION;
 
   if (checkUpdateSW == 0) {
     int SFbuildIndex = String(SOFTWAREVERSION).indexOf("build");
     Data[2] = String(SOFTWAREVERSION).substring(0, SFbuildIndex - 1);
-    strncpy(CURRENTSOFTWAREVERSION, (Data[2]).c_str(), 32);
+    strncpy(CURRENTSOFTWAREVERSION, Data[2].c_str(), sizeof(CURRENTSOFTWAREVERSION) - 1);
+    CURRENTSOFTWAREVERSION[sizeof(CURRENTSOFTWAREVERSION) - 1] = '\0';
   }
 
   if (DEBUG) {
@@ -665,36 +604,32 @@ bool checkUpdate(unsigned char & checkUpdateSW) {
     }
   }
 
+  if (!safeConnection) {
+    return false;
+  }
+
   if (checkUpdateSW == 0) {
-    int dotIndexRepoSoftVer1 = Data[0].indexOf('.');
-    int dotIndexRepoSoftVer2 = Data[0].indexOf('.', dotIndexRepoSoftVer1 + 1);
-    String RepoSoftVer = Data[0].substring(0, dotIndexRepoSoftVer1) + Data[0].substring(dotIndexRepoSoftVer1 + 1, dotIndexRepoSoftVer2) + Data[0].substring(dotIndexRepoSoftVer2 + 1);
-
-    int dotIndexCurrentSoftVer1 = Data[2].indexOf('.');
-    int dotIndexCurrentSoftVer2 = Data[2].indexOf('.', dotIndexCurrentSoftVer1 + 1);
-    String CurrentSoftVer = Data[2].substring(0, dotIndexCurrentSoftVer1) + Data[2].substring(dotIndexCurrentSoftVer1 + 1, dotIndexCurrentSoftVer2) + Data[2].substring(dotIndexCurrentSoftVer2 + 1);
-
-    if (RepoSoftVer.toInt() > CurrentSoftVer.toInt()) {
+    int cmp = compareVersionStrings(Data[0], Data[2]);
+    if (cmp > 0) {
       if (DEBUG) {
         Serial.println("\nFirmware upgrade required!\n");
       }
       return true;
-    } else if (RepoSoftVer.toInt() == CurrentSoftVer.toInt()) {
+    } else if (cmp == 0) {
       if (DEBUG) {
         Serial.println("\nYou have the current version of the firmware!\n");
       }
       return false;
-    } else if (RepoSoftVer.toInt() < CurrentSoftVer.toInt()) {
+    } else {
       if (DEBUG) {
         Serial.println("\nYou have newer firmware installed than it is available in the official repository!\n");
       }
       return false;
-    } else {
-        return false;
     }
   } else {
     return true;
   }
+#endif
 }
 
 void doUpdate(unsigned char & doUpdateSW) {
@@ -709,7 +644,7 @@ void doUpdate(unsigned char & doUpdateSW) {
   client.setTimeout(12000);
 #endif
   
-  if (checkUpdate(doUpdateSW)) {
+  if (checkUpdate(doUpdateSW) && safeConnection) {
     if (DEBUG) {
       Serial.println("Starting firmware upgrade...\n");
 #if defined(ARDUINO_ARCH_ESP8266)
